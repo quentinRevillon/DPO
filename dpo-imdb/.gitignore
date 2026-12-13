@@ -6,3 +6,12 @@ out/*
 runs/*/model/
 juliet_results/
 *.log
+!out/bon_gpt2-medium_heldout.json
+# LaTeX build files
+*.aux
+*.nav
+*.out
+*.snm
+*.toc
+*.vrb
+*.synctex.gz

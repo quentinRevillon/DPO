@@ -103,7 +103,7 @@ def main():
     ax.set_xlabel(r"distance from the fine-tuned model: KL($\pi_\theta \| \pi_{ref}$), nats")
     ax.set_ylabel("score: mean p(positive)")
     n_eval = next(iter(runs.values()))["cfg"].get("n_eval", "?") if runs else "?"
-    ax.set_title(f"Exp. 1 — reward vs KL ({a.model}, IMDb, {n_eval} test prompts)")
+    ax.set_title(f"Exp. 1: reward vs KL ({a.model}, IMDb, {n_eval} test prompts)")
     ax.grid(alpha=0.3)
     ax.legend(fontsize=8, loc="lower right")
     fig.tight_layout()
@@ -145,7 +145,7 @@ def main():
         for ax in (ax1, ax2):
             ax.grid(alpha=0.3)
             ax.legend(fontsize=8)
-        fig.suptitle("Exp. 2 — 20% of labels flipped: Bradley-Terry noise (near-ties) vs uniformly random")
+        fig.suptitle("Exp. 2: 20% of labels flipped: Bradley-Terry noise (near-ties) vs uniformly random")
         fig.tight_layout()
         fig.savefig(FIG / "exp2_noise.png", dpi=200)
         plt.close(fig)
@@ -170,7 +170,7 @@ def main():
         for ax in (ax1, ax2):
             ax.grid(alpha=0.3)
             ax.legend(fontsize=8)
-        fig.suptitle(r"Ablation — removing the weight $\sigma(\hat r(y_l)-\hat r(y_w))$ from the DPO gradient")
+        fig.suptitle(r"Ablation: removing the weight $\sigma(\hat r(y_l)-\hat r(y_w))$ from the DPO gradient")
         fig.tight_layout()
         fig.savefig(FIG / "ablation.png", dpi=200)
         plt.close(fig)
@@ -193,6 +193,23 @@ def main():
     ax.legend(fontsize=7, ncol=2)
     fig.tight_layout()
     fig.savefig(FIG / "displacement.png", dpi=200)
+    plt.close(fig)
+
+    # ---------------- drift: KL during training for the clean runs (seed 0)
+    fig, ax = plt.subplots(figsize=(6.4, 3.6))
+    for name, r in sorted(clean.items(), key=lambda kv: -kv[1]["eval"][-1]["kl"]):
+        cfg = r["cfg"]
+        if cfg["seed"] != 0 or cfg["method"] in ("preferred_ft", "unlikelihood"):
+            continue
+        lab, col = style(cfg)
+        ax.plot([e["step"] for e in r["eval"]], [e["kl"] for e in r["eval"]], "-o", ms=3, color=col, label=lab)
+    ax.set_yscale("symlog", linthresh=1)
+    ax.set_xlabel("training step")
+    ax.set_ylabel("KL to the fine-tuned model (nats)")
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(FIG / "drift.png", dpi=200)
     plt.close(fig)
 
     # ---------------- over-optimisation: training judge vs held-out judges

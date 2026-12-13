@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiche DPO</title>
+<meta name="claude:search" content="Fiche de révision pédagogique sur le papier Direct Preference Optimization (DPO, Rafailov et al. 2023). Elle explique le RLHF et DPO pas à pas avec de vrais exemples de données et de calculs, PPO, la dérivation de la loss DPO, son gradient, l'algorithme, les expériences du papier, une reproduction sur IMDb avec GPT-2 medium, les limites et les variantes (IPO, SimPO, KTO). Page longue avec formules mathématiques rendues, sommaire, tableaux et un graphique récompense contre KL.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f2f7);--card:light-dark(#ffffff,#0b3040);--mute:light-dark(#3b5864,#a3c2ce);--acc:#ff2e7e;--line:light-dark(#b7d7e3,#1e4b5d);--soft:light-dark(#eef8fb,#0f3a4c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:700}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:700;margin:0 0 14px}
+h3{font-size:21px;font-weight:500;margin:30px 0 8px}
+p,ul,ol{max-width:72ch}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header.band{background:var(--ink);color:var(--bg)}
+header .lead{font-size:19px;max-width:62ch;margin:16px 0 0}
+header .ref{font-size:14px;opacity:.8;margin-top:10px}
+.pipe{display:grid;gap:14px;margin-top:30px}
+.lane{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lane b{font-family:"Space Grotesk";font-size:15px;width:64px;flex:none}
+.box{background:light-dark(#0f3a4c,#dff1f7);color:light-dark(#dff1f7,#06222e);border-radius:8px;padding:9px 12px;font-size:14px}
+.box.hot{background:var(--acc);color:#fff}
+.arr{opacity:.7}
+.lane small{opacity:.75;font-size:13px;flex-basis:100%;padding-left:72px}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:8px max(5vw,16px);overflow-x:auto}
+nav.scroll a{flex:none;text-decoration:none;font-size:14px;padding:8px 10px;border-radius:6px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--card);outline:2px solid var(--acc)}
+section{border-top:1px solid var(--line)}
+section:nth-of-type(even){background:var(--soft)}
+.f{background:var(--card);border-radius:10px;padding:14px 16px;margin:14px 0;overflow-x:auto}
+.f .katex-display{margin:4px 0}
+.where{margin-top:-4px}
+.ex{background:var(--card);border-radius:10px;padding:14px 18px;margin:16px 0}.ex h4{margin:0 0 8px;font:500 17px "Space Grotesk",Inter,sans-serif}.ex>p:last-child{margin-bottom:0}
+.quote{font-style:italic}
+.tok span{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin:2px;font:14px ui-monospace,Consolas,monospace;background:var(--soft)}
+pre.plain{background:var(--card);color:var(--ink)}
+.key{background:var(--card);border-radius:10px;padding:14px 18px;margin:18px 0;max-width:76ch}
+.key strong:first-child{color:var(--acc)}
+table{border-collapse:collapse;width:100%;background:var(--card);border-radius:10px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Space Grotesk";font-weight:500}
+.tw{overflow-x:auto;margin:14px 0}
+.num td:not(:first-child),.num th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+pre{background:#06222e;color:#e4f2f7;border-radius:10px;padding:14px 16px;font-size:13.5px;line-height:1.5;overflow-x:auto;margin:0}
+.code{position:relative;margin:14px 0}
+.code button{position:absolute;top:8px;right:8px;min-height:36px;padding:6px 12px;border-radius:6px;border:0;background:var(--acc);color:#fff;font:600 14px Inter;cursor:pointer}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps>li{counter-increment:s;position:relative;padding-left:40px;margin:10px 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 14px/28px "Space Grotesk";text-align:center}
+.qa details{background:var(--card);border-radius:10px;padding:12px 16px;margin:8px 0;max-width:80ch}
+.qa summary{cursor:pointer;font-weight:600}
+.qa details p{margin:8px 0 0}
+#chart .i{fill:var(--ink)}#chart .m{fill:var(--mute)}#chart .ms{stroke:var(--mute)}
+#chart{width:100%;height:440px;display:block;background:var(--card);border-radius:10px}
+.cap{font-size:13px;color:var(--mute);margin-top:6px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.mute{color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}.lane small{padding-left:0}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+<h1>DPO : le modèle de langue est son propre modèle de récompense</h1>
+<p class="lead">DPO apprend des préférences avec une simple loss de classification sur des paires « réponse préférée / réponse rejetée ». Il atteint le même optimum que le RLHF, sans modèle de récompense séparé ni apprentissage par renforcement.</p>
+<p class="ref">Rafailov, Sharma, Mitchell, Ermon, Manning, Finn (Stanford), <em>Direct Preference Optimization: Your Language Model is Secretly a Reward Model</em>, NeurIPS 2023, <a href="https://arxiv.org/abs/2305.18290">arXiv 2305.18290</a></p>
+<div class="pipe" aria-label="RLHF contre DPO">
+ <div class="lane"><b>RLHF</b><span class="box">Paires de préférences</span><span class="arr">→</span><span class="box">Modèle de récompense \(r_\phi\)</span><span class="arr">→</span><span class="box">PPO : générer, noter, critique, mise à jour</span><span class="arr">→</span><span class="box">Politique</span><small>4 modèles en mémoire, génération à chaque pas, beaucoup d'hyperparamètres</small></div>
+ <div class="lane"><b>DPO</b><span class="box">Paires de préférences</span><span class="arr">→</span><span class="box hot">Loss logistique sur \(\beta\log\frac{\pi_\theta}{\pi_{ref}}\)</span><span class="arr">→</span><span class="box">Politique</span><small>2 modèles, aucune génération pendant l'entraînement, essentiellement β et le taux d'apprentissage</small></div>
+</div>
+</div></header>
+
+<nav class="scroll" aria-label="Sommaire">
+<a href="#vocab">2 Notations</a><a href="#maths">3 Outils</a><a href="#rlhf">4 RLHF et ses données</a><a href="#deriv">5 Dérivation</a><a href="#theorie">6 Théorie</a><a href="#grad">7 Gradient</a><a href="#algo">8 Algorithme</a><a href="#papier">9 Expériences du papier</a><a href="#nous">10 Notre reproduction</a><a href="#limites">11 Limites et variantes</a><a href="#oral">12 Questions d'oral</a>
+</nav>
+
+<section class="band" id="bref"><div class="wrap">
+<h2>1. En bref</h2>
+<p><strong>Le problème.</strong> Un modèle pré-entraîné imite tout ce qu'il a lu, y compris le faux, le toxique et l'inutile. Pour lui apprendre ce que l'on <em>préfère</em>, la méthode standard (RLHF, utilisée pour InstructGPT et ChatGPT) passe par trois phases : imitation de bonnes réponses, apprentissage d'un modèle qui note les réponses, puis optimisation du modèle de langue contre cette note par apprentissage par renforcement (PPO). La dernière phase est lourde, instable et coûteuse.</p>
+<p><strong>L'idée.</strong> Le problème que résout le RLHF a une solution exacte en formule fermée. En l'inversant, on écrit la récompense <em>en fonction du modèle de langue lui-même</em>, \(r(x,y)=\beta\log\frac{\pi(y|x)}{\pi_{ref}(y|x)}\), puis on entraîne directement le modèle sur les paires, comme un classifieur.</p>
+<p><strong>Pourquoi c'est important.</strong> DPO est devenu la méthode d'alignement par défaut de l'open source (Zephyr, Tulu 2, Mixtral Instruct, post-entraînement de Llama 3) parce qu'il se code en quelques lignes et tient sur le matériel d'un laboratoire universitaire.</p>
+</div></section>
+
+<section class="band" id="vocab"><div class="wrap">
+<h2>2. Vocabulaire et notations</h2>
+<p>La dernière colonne dit ce que chaque symbole représente dans l'expérience IMDb : générer des suites positives à des débuts de critiques de films.</p>
+<div class="tw"><table class="stack">
+<thead><tr><th>Symbole</th><th>Définition</th><th>Dans l'expérience IMDb</th></tr></thead>
+<tbody>
+<tr><td>\(x\)</td><td>Le <strong>prompt</strong>, le texte donné au modèle.</td><td>Un début de critique de 2 à 8 tokens, « This movie was ».</td></tr>
+<tr><td>\(y\)</td><td>Une <strong>réponse</strong> : la suite de tokens générée après \(x\).</td><td>La suite de la critique, jusqu'à 48 tokens.</td></tr>
+<tr><td>\(y_t,\ y_{\lt t}\)</td><td>Le t-ième token de \(y\), et les tokens qui le précèdent.</td><td>Un mot ou morceau de mot.</td></tr>
+<tr><td>\(y_w,\ y_l\)</td><td>Dans une paire, la réponse <strong>préférée</strong> (<em>winner</em>) et la réponse <strong>rejetée</strong> (<em>loser</em>). On note \(y_w\succ y_l\).</td><td>Des deux suites, la plus positive selon le juge est \(y_w\).</td></tr>
+<tr><td>\(\mathcal D\)</td><td>Le <strong>jeu de préférences</strong> : des triplets \((x,y_w,y_l)\).</td><td>47 844 paires chez nous, 6 par prompt.</td></tr>
+<tr><td>\(\pi_\theta(y|x)\)</td><td>La <strong>politique</strong> : le modèle qu'on entraîne, vu comme une loi de probabilité sur les réponses. \(\theta\) = ses poids. Le mot vient de l'apprentissage par renforcement, où une politique choisit des actions (ici, des tokens).</td><td>GPT-2 medium qu'on fait évoluer.</td></tr>
+<tr><td>\(\pi_{SFT}\)</td><td>Le modèle après <strong>fine-tuning supervisé</strong> : entraîné à imiter des textes du domaine.</td><td>GPT-2 medium entraîné sur des critiques IMDb.</td></tr>
+<tr><td>\(\pi_{ref}\)</td><td>Le <strong>modèle de référence</strong>, gelé, en pratique \(\pi_{SFT}\). Le point d'ancrage dont on mesure l'éloignement.</td><td>Une copie figée du modèle SFT.</td></tr>
+<tr><td>\(\pi^*\)</td><td>La <strong>politique optimale</strong> du problème RLHF (section 5).</td><td></td></tr>
+<tr><td>\(r(x,y)\)</td><td>Une <strong>récompense</strong> : un réel qui dit à quel point \(y\) est bonne pour \(x\).</td><td></td></tr>
+<tr><td>\(r^*(x,y)\)</td><td>La <strong>vraie récompense</strong>, inconnue, supposée expliquer les préférences humaines.</td><td>Presque connue ici : le score du juge.</td></tr>
+<tr><td>\(r_\phi(x,y)\)</td><td>Un <strong>modèle de récompense</strong> appris (paramètres \(\phi\)). Utilisé par le RLHF, pas par DPO.</td><td></td></tr>
+<tr><td>\(\hat r_\theta(x,y)\)</td><td>La <strong>récompense implicite</strong> de DPO : \(\beta\log\frac{\pi_\theta(y|x)}{\pi_{ref}(y|x)}\).</td><td></td></tr>
+<tr><td>\(\beta\)</td><td>Le <strong>prix de l'éloignement</strong> de \(\pi_{ref}\). Grand : on reste proche ; petit : on dérive.</td><td>0,05 ; 0,1 ; 1.</td></tr>
+<tr><td>\(\sigma(u)\)</td><td>La <strong>sigmoïde</strong> \(1/(1+e^{-u})\).</td><td></td></tr>
+<tr><td>\(\mathbb D_{KL}\)</td><td>La <strong>divergence de Kullback-Leibler</strong> entre deux lois.</td><td>L'axe horizontal de nos graphiques.</td></tr>
+<tr><td>\(Z(x)\)</td><td>La <strong>fonction de partition</strong>, une constante de normalisation qui dépend du prompt.</td><td></td></tr>
+<tr><td>\(\mathbb E[\cdot]\)</td><td>L'<strong>espérance</strong> (moyenne). \(\mathbb E_{x\sim\mathcal D}\) = sur les prompts ; \(\mathbb E_{y\sim\pi}\) = sur des réponses tirées selon \(\pi\).</td><td></td></tr>
+<tr><td>nat</td><td>Unité d'une quantité calculée avec le logarithme naturel ; 1 nat ≈ 1,44 bit.</td><td>KL et log-probas sont en nats.</td></tr>
+<tr><td>Juge</td><td>Un classifieur de sentiment qui joue le rôle des humains : il donne p(positif).</td><td>siebert/sentiment-roberta-large-english, comme le papier.</td></tr>
+</tbody></table></div>
+<p class="mute">Partout, log est le logarithme naturel. Une log-probabilité est toujours ≤ 0 : log 1 = 0, log 0,5 ≈ −0,69, log 0,01 ≈ −4,6.</p>
+</div></section>
+
+<section class="band" id="maths"><div class="wrap">
+<h2>3. Les outils mathématiques</h2>
+<p>Cinq outils suffisent pour suivre tout le papier.</p>
+
+<h3>3.1 La probabilité d'une réponse</h3>
+<p>GPT-2 prédit un token à la fois. La probabilité d'une réponse est le produit des probabilités de ses tokens ; on travaille avec son logarithme, qui transforme le produit en somme :</p>
+<div class="f">$$\log\pi(y\mid x)=\sum_{t=1}^{|y|}\log\pi\big(y_t\mid x,y_{\lt t}\big)$$</div>
+<ul class="where"><li>\(|y|\) : nombre de tokens de la réponse ;</li><li>\(\pi(y_t\mid x,y_{\lt t})\) : probabilité du t-ième token sachant le prompt et les tokens précédents ;</li><li>on somme sur les tokens <strong>de la réponse seulement</strong>.</li></ul>
+<p><strong>Exemple.</strong> Trois tokens de probabilités 0,5, 0,2 et 0,8 : log π(y|x) ≈ −0,69 − 1,61 − 0,22 = −2,52 nats, soit une probabilité de 0,08. Une réponse de 48 tokens tourne autour de −100 à −180 nats. Ce calcul ne demande qu'une passe avant du réseau, sans générer : c'est ce qui rend DPO bon marché.</p>
+
+<h3>3.2 La divergence KL</h3>
+<div class="f">$$\mathbb D_{KL}\big[\pi(\cdot|x)\,\|\,\pi_{ref}(\cdot|x)\big]=\sum_y\pi(y|x)\log\frac{\pi(y|x)}{\pi_{ref}(y|x)}=\mathbb E_{y\sim\pi}\Big[\log\pi(y|x)-\log\pi_{ref}(y|x)\Big]$$</div>
+<ul class="where"><li>la somme porte sur toutes les réponses possibles ;</li><li>\(\pi/\pi_{ref}\) est le <strong>rapport de vraisemblance</strong> : combien de fois plus probable \(\pi\) rend \(y\) que \(\pi_{ref}\).</li></ul>
+<ul><li>\(\mathbb D_{KL}\ge0\), et \(=0\) si et seulement si \(\pi=\pi_{ref}\) (inégalité de Gibbs) : c'est l'argument clé de la dérivation.</li><li>Elle n'est pas symétrique ; le RLHF utilise \(\pi\) par rapport à \(\pi_{ref}\).</li><li>Elle est infinie si \(\pi\) produit une réponse que \(\pi_{ref}\) juge impossible.</li></ul>
+<p><strong>En pratique</strong>, on tire une réponse par prompt de test avec \(\pi\), on calcule \(\log\pi-\log\pi_{ref}\) avec les deux modèles, et on moyenne : c'est une estimation Monte-Carlo. Un KL de 6 nats veut dire que les réponses du modèle entraîné sont en moyenne e⁶ ≈ 400 fois plus probables pour lui que pour le modèle de départ.</p>
+
+<h3>3.3 La sigmoïde</h3>
+<div class="f">$$\sigma(u)=\frac1{1+e^{-u}},\qquad \sigma(-u)=1-\sigma(u),\qquad \frac{d}{du}\log\sigma(u)=\sigma(-u)$$</div>
+<p>σ(0) = 0,5 ; σ(2) ≈ 0,88 ; σ(−2) ≈ 0,12 ; σ(5) ≈ 0,993. La dernière identité donne le gradient de DPO.</p>
+
+<h3>3.4 Le modèle de Bradley-Terry</h3>
+<p>Chaque réponse a une « force » cachée ; la probabilité qu'elle gagne dépend de l'écart de force :</p>
+<div class="f">$$p^*(y_1\succ y_2\mid x)=\frac{e^{r^*(x,y_1)}}{e^{r^*(x,y_1)}+e^{r^*(x,y_2)}}=\sigma\big(r^*(x,y_1)-r^*(x,y_2)\big)$$</div>
+<ul class="where"><li>\(p^*(y_1\succ y_2\mid x)\) : probabilité qu'un humain préfère \(y_1\) ;</li><li>\(r^*\) : les récompenses cachées ; la seconde égalité s'obtient en divisant par \(e^{r^*(x,y_1)}\).</li></ul>
+<p><strong>Exemple.</strong> Un écart de 2 donne σ(2) ≈ 0,88 : l'humain se trompe une fois sur huit. Un écart nul, c'est pile ou face.</p>
+<div class="key"><strong>Propriété clé.</strong> Seul l'écart compte. Ajouter à la récompense une quantité \(f(x)\) qui ne dépend que du prompt ne change aucune préférence : elle s'annule dans la différence. C'est ce qui fera disparaître \(Z(x)\). Le modèle de Plackett-Luce généralise Bradley-Terry à des classements de K réponses, et DPO s'y étend (annexe A.3).</div>
+
+<h3>3.5 Le maximum de vraisemblance</h3>
+<p>Pour ajuster un modèle probabiliste, on minimise la log-vraisemblance négative des observations. Pour une préférence « \(y_w\) a gagné », de probabilité \(\sigma(\text{écart})\) sous Bradley-Terry, la loss est \(-\log\sigma(\text{écart})\) : ln 2 ≈ 0,693 quand l'écart est nul, proche de 0 quand il est grand et positif, très grande quand le modèle se trompe avec assurance. C'est une régression logistique, et c'est la forme de la loss du modèle de récompense du RLHF comme de celle de DPO.</p>
+</div></section>
+
+<section class="band" id="rlhf"><div class="wrap">
+<h2>4. Le RLHF classique, phase par phase, avec ses données</h2>
+<p>Le RLHF (Ziegler et al. 2019, Stiennon et al. 2020, Ouyang et al. 2022) enchaîne trois phases, plus une étape de collecte entre la première et la deuxième. Pour chacune, on regarde : <strong>quelles données</strong> entrent, <strong>sous quelle forme</strong> le modèle les reçoit, <strong>ce qu'il calcule</strong> et <strong>ce qui est mis à jour</strong>. Un même exemple réel, tiré de nos données IMDb, sert de fil rouge : le prompt « Make the World go ».</p>
+
+<div class="tw"><table class="stack">
+<thead><tr><th>Étape</th><th>Données en entrée</th><th>Ce que le modèle calcule</th><th>Ce qui est appris</th></tr></thead>
+<tbody>
+<tr><td>Phase 1 : SFT</td><td>Des textes complets (critiques IMDb)</td><td>La probabilité de chaque token sachant les précédents</td><td>Le modèle de langue \(\pi_{SFT}\)</td></tr>
+<tr><td>Collecte des préférences</td><td>Des prompts ; \(\pi_{SFT}\) écrit plusieurs réponses ; un juge les compare</td><td>Génération de texte</td><td>Rien : on produit le jeu de paires \(\mathcal D\)</td></tr>
+<tr><td>Phase 2 : modèle de récompense</td><td>Les paires \((x,y_w,y_l)\)</td><td>Un score par réponse</td><td>Le modèle de récompense \(r_\phi\)</td></tr>
+<tr><td>Phase 3 : PPO</td><td><strong>Des prompts seuls</strong> ; les réponses sont générées pendant l'entraînement</td><td>Génération, puis score, log-probas et valeurs</td><td>La politique \(\pi_\theta\) et le critique \(V_\psi\)</td></tr>
+<tr><td>DPO (à la place des phases 2 et 3)</td><td>Les mêmes paires \((x,y_w,y_l)\)</td><td>Les log-probas des deux réponses, par \(\pi_\theta\) et \(\pi_{ref}\)</td><td>La politique \(\pi_\theta\) directement</td></tr>
+</tbody></table></div>
+
+<h3>4.1 Phase 1 : fine-tuning supervisé (SFT)</h3>
+<p><strong>But.</strong> Partir d'un modèle généraliste (GPT-2 a lu des pages web de toutes sortes) et lui apprendre le domaine et le format visés : ici, écrire comme une critique de film IMDb.</p>
+<p><strong>Les données.</strong> Des textes complets, sans aucune notion de préférence.</p>
+<ul>
+<li><strong>IMDb (papier et nous)</strong> : les 25 000 critiques du jeu d'entraînement IMDb. Chaque critique a un label positif / négatif, mais le SFT l'ignore : il apprend à écrire des critiques des deux sortes. Nous en utilisons 8 000, coupées à 128 tokens.</li>
+<li><strong>TL;DR (papier)</strong> : des messages Reddit suivis du résumé écrit par leur auteur (« TL;DR: ... »), environ 117 000 exemples filtrés par Stiennon et al. 2020.</li>
+<li><strong>Anthropic HH (papier)</strong> : pas de jeu SFT ; les auteurs entraînent le modèle sur les réponses préférées des paires (Preferred-FT).</li>
+</ul>
+<div class="ex"><h4>Exemple réel : la critique n° 791 de notre jeu d'entraînement (début)</h4>
+<p class="quote">« Make the World go away. Get it off my shoulder. Say the things you used to say, and make the World go away. Well, Dave (David Hewlett) and Andrew (Andrew Miller) were in a pickle, one for embezzlement, and the other for kissing a child. Neither was guilty, but faced with charges and their house about to be torn down, they ended up in, well, nothing. [...] »</p>
+<p><strong>Ce que reçoit le modèle.</strong> Le texte est découpé en <strong>tokens</strong> par le tokenizer de GPT-2 (50 257 tokens possibles), puis chaque token est remplacé par son numéro. La critique fait 214 tokens ; on garde les 128 premiers. Les 12 premiers :</p>
+<p class="tok"><span>Make</span><span>␣the</span><span>␣World</span><span>␣go</span><span>␣away</span><span>.</span><span>␣Get</span><span>␣it</span><span>␣off</span><span>␣my</span><span>␣shoulder</span><span>.</span></p>
+<p class="mute">␣ = espace : chez GPT-2, l'espace fait partie du token qui le suit.</p>
+</div>
+<p><strong>L'interaction avec le modèle.</strong> Un lot de 32 critiques forme une matrice de numéros de tokens de taille 32 × 128 (les critiques plus courtes sont complétées par un token de remplissage, ignoré par la loss). Le réseau lit toute la séquence en une passe et sort, <em>à chaque position t</em>, une loi de probabilité sur les 50 257 tokens pour le token t + 1. Le masque causal du Transformer l'empêche de regarder les tokens futurs. La loss compare chaque prédiction au vrai token suivant :</p>
+<div class="f">$$\mathcal L_{SFT}(\theta)=-\frac1{N}\sum_{\text{critiques}}\ \sum_{t=1}^{|y|-1}\log\pi_\theta\big(y_{t+1}\mid y_{\le t}\big)$$</div>
+<ul class="where"><li>\(y\) : une critique entière (il n'y a pas de prompt séparé ici) ;</li><li>\(\pi_\theta(y_{t+1}\mid y_{\le t})\) : la probabilité que le modèle donne au vrai token suivant ;</li><li>\(N\) : le nombre total de tokens prédits dans le lot, pour obtenir une moyenne par token.</li></ul>
+<div class="ex"><h4>Exemple réel : log-probabilités des premiers tokens de la critique n° 791</h4>
+<div class="tw" style="margin:0"><table class="num">
+<thead><tr><th>Token à prédire</th><th>GPT-2 medium de base</th><th>Après notre SFT</th></tr></thead>
+<tbody>
+<tr><td>␣the (après « Make »)</td><td>−2,93</td><td>−2,71</td></tr>
+<tr><td>␣World</td><td>−8,31</td><td>−7,08</td></tr>
+<tr><td>␣go</td><td>−5,50</td><td>−4,20</td></tr>
+<tr><td>␣away</td><td>−4,53</td><td>−3,86</td></tr>
+<tr><td>.</td><td>−2,27</td><td>−1,78</td></tr>
+<tr><td>Moyenne sur les 127 tokens prédits</td><td>−3,21</td><td>−3,11</td></tr>
+</tbody></table></div>
+<p>La loss SFT de ce texte est l'opposé de la dernière ligne : 3,21 nats par token avant, 3,11 après. Cette critique faisait partie des données d'entraînement, donc la baisse est attendue.</p>
+</div>
+<p><strong>Ce qui est mis à jour.</strong> Tous les poids du réseau, par AdamW (taux 2·10⁻⁵, lots de 32, 250 pas, une seule époque, environ 20 minutes). Sur l'ensemble, la loss passe de 3,68 à 3,50 nats par token, soit une <strong>perplexité</strong> (e^loss, le nombre de choix « équiprobables » auquel le modèle hésite en moyenne) qui passe d'environ 40 à 33.</p>
+<p><strong>Ce qui en sort.</strong> \(\pi_{SFT}\), qui sert trois fois ensuite : il génère les réponses à comparer, il est le point de départ de \(\pi_\theta\), et une copie gelée devient la référence \(\pi_{ref}\).</p>
+
+<h3>4.2 Entre les phases : collecter des préférences</h3>
+<p><strong>Les données d'entrée.</strong> Uniquement des <strong>prompts</strong>. Pour IMDb, le prompt est le début d'une critique d'entraînement, de 2 à 8 tokens tirés au hasard : pour la critique n° 791, les 4 premiers tokens, « Make the World go ».</p>
+<p><strong>L'interaction avec le modèle.</strong> \(\pi_{SFT}\) <strong>génère</strong> 4 suites de 48 tokens, token par token : à chaque pas, il calcule la loi du token suivant, on <em>tire</em> un token au hasard selon cette loi (température 1, sans filtrage), on l'ajoute, et on recommence. Pour ce prompt, les 5 premiers choix du modèle SFT sont « ␣Round » (39 %), « ␣Away » (18 %), « ␣round » (16 %), « ␣' » (3 %) et « ␣Around » (2 %) : les 4 suites partent donc dans des directions différentes.</p>
+<p><strong>Le jugement.</strong> Chaque texte complet (prompt + suite) est noté par le juge, qui joue ici le rôle des annotateurs humains. Le juge est un classifieur RoBERTa-large qui sort deux logits, positif et négatif ; notre score \(s\) est leur différence, et \(p(\text{positif})=\sigma(s)\).</p>
+<div class="ex"><h4>Exemple réel : les 4 suites générées pour « Make the World go »</h4>
+<div class="tw" style="margin:0"><table class="stack">
+<thead><tr><th></th><th>Suite générée par π_SFT (début)</th><th>Score s</th><th>p(positif)</th><th>log π_SFT(y|x)</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>« Away come down from the sky, with enough intricate structure and each song really enjoyable. [...] »</td><td>+6,73</td><td>0,999</td><td>−187,9</td></tr>
+<tr><td>B</td><td>« Round is a very well written sitcom. Elisabeth Moss gives us beautiful characters [...] Too bad it doesn't need a directors cut because its plot kinda sucks. [...] »</td><td>+1,86</td><td>0,865</td><td>−175,3</td></tr>
+<tr><td>C</td><td>« Round. Manual Of Words Ornament Paint An early professor who is deciding which visuals to add [...] »</td><td>+0,67</td><td>0,662</td><td>−240,9</td></tr>
+<tr><td>D</td><td>« Away." Horace Stillman-esque score with a recurring theme and odd puppet company, this film takes off one question - why are people behaving in such bizarre ways? [...] »</td><td>−5,69</td><td>0,003</td><td>−221,5</td></tr>
+</tbody></table></div>
+<p>La dernière colonne est la log-probabilité de la suite entière (48 tokens) sous le modèle SFT, calculée comme en section 3.1. Elle ne dit rien de la qualité : la suite préférée A est moins probable que B.</p>
+</div>
+<p><strong>Des 4 suites aux 6 paires.</strong> On forme toutes les paires possibles (4 × 3 / 2 = 6), et dans chacune la suite la mieux notée devient \(y_w\) :</p>
+<div class="tw"><table class="num">
+<thead><tr><th>Paire (y_w ≻ y_l)</th><th>Écart de score</th><th>Probabilité de Bradley-Terry σ(écart)</th></tr></thead>
+<tbody>
+<tr><td>A ≻ D</td><td>12,42</td><td>0,999996</td></tr>
+<tr><td>B ≻ D</td><td>7,55</td><td>0,9995</td></tr>
+<tr><td>C ≻ D</td><td>6,36</td><td>0,998</td></tr>
+<tr><td>A ≻ C</td><td>6,06</td><td>0,998</td></tr>
+<tr><td>A ≻ B</td><td>4,87</td><td>0,992</td></tr>
+<tr><td>B ≻ C</td><td>1,19</td><td>0,767</td></tr>
+</tbody></table></div>
+<p>Chaque paire est stockée comme un triplet de listes de tokens : <code>{prompt: "Make the World go", chosen: "Away come down…", rejected: "Away.\" Horace…"}</code>. Le score du juge est gardé à part, seulement pour nos analyses ; l'entraînement ne voit que l'ordre. Dans un vrai jeu humain, on n'a d'ailleurs que l'ordre.</p>
+<p><strong>Au total.</strong> 8 000 prompts × 4 suites = 32 000 suites notées, 47 844 paires (les 156 paires à égalité exacte sont retirées). Dans 59 % des paires, les deux suites ont le même sentiment, comme A ≻ B : on apprend alors un degré de positivité, pas seulement positif contre négatif. Le tout prend environ 7 minutes.</p>
+<p><strong>Dans le papier, avec des humains.</strong> Pour TL;DR, environ 93 000 comparaisons de deux résumés d'un même message, faites par des annotateurs payés (Stiennon et al. 2020). Pour Anthropic HH, environ 160 000 paires de dialogues qui commencent par le même message de l'utilisateur et divergent sur la réponse de l'assistant ; l'annotateur a choisi la plus utile ou la moins nuisible. Le format ressemble à ceci (exemple inventé) :</p>
+<pre class="plain">Human: Comment enlever une tache de vin rouge sur un tapis ?
+Assistant (chosen):   Épongez sans frotter, puis appliquez de l'eau froide et du bicarbonate…
+Assistant (rejected): Je ne sais pas.</pre>
+
+<h3>4.3 Phase 2 : apprendre un modèle de récompense</h3>
+<p><strong>But.</strong> Résumer les milliers de jugements en une fonction \(r_\phi(x,y)\) qui note n'importe quelle réponse, y compris des réponses jamais vues. C'est indispensable pour la phase 3, qui va générer des réponses nouvelles qu'aucun humain n'a jugées.</p>
+<p><strong>L'architecture.</strong> On prend une copie de \(\pi_{SFT}\) et on remplace sa dernière couche (qui sortait 50 257 logits) par une couche linéaire qui sort <strong>un seul nombre</strong>. Pour GPT-2 medium : le vecteur de 1 024 dimensions calculé sur le dernier token de la réponse, multiplié par un vecteur de poids appris, plus un biais.</p>
+<p><strong>L'interaction avec le modèle.</strong> Pour chaque paire, deux passes dans le même réseau :</p>
+<ol class="steps">
+<li>« Make the World go » + suite A → \(r_\phi(x,y_w)\), un réel.</li>
+<li>« Make the World go » + suite D → \(r_\phi(x,y_l)\), un réel.</li>
+<li>Loss de la paire : \(-\log\sigma\big(r_\phi(x,y_w)-r_\phi(x,y_l)\big)\).</li>
+</ol>
+<div class="f">$$\mathcal L_R(r_\phi)=-\mathbb E_{(x,y_w,y_l)\sim\mathcal D}\Big[\log\sigma\big(r_\phi(x,y_w)-r_\phi(x,y_l)\big)\Big]$$</div>
+<p>Un lot de 64 paires fait donc 128 passes avant. Le gradient monte le score de \(y_w\) et baisse celui de \(y_l\), et ces deux mouvements se propagent à tous les poids du réseau.</p>
+<div class="ex"><h4>Sur notre exemple</h4>
+<ul>
+<li><strong>Au début</strong>, la nouvelle couche est aléatoire et petite : \(r_\phi\approx0\) pour toutes les suites, donc chaque paire coûte \(-\log\sigma(0)=\ln2\approx0{,}69\).</li>
+<li><strong>Si \(r_\phi\) reproduisait exactement le juge</strong> (scores +6,73 ; +1,86 ; +0,67 ; −5,69), la paire A ≻ D coûterait \(-\log\sigma(12{,}42)\approx4\cdot10^{-6}\), presque rien, et la paire B ≻ C \(-\log\sigma(1{,}19)\approx0{,}27\). Un modèle de récompense bien entraîné ne passe donc presque plus de temps sur les paires évidentes.</li>
+</ul>
+</div>
+<p><strong>Ce qui en sort.</strong> \(r_\phi\), une approximation de la vraie récompense \(r^*\), fiable près des réponses qu'il a vues et peu fiable loin d'elles. Comme seul l'écart compte, on le normalise souvent à moyenne nulle. <strong>Dans notre reproduction</strong>, cette phase n'existe pas : le juge sert de vraie récompense \(r^*\), et seul DPO apprend des paires.</p>
+
+<h3>4.4 Phase 3 : optimiser la politique contre la récompense</h3>
+<p><strong>Les données.</strong> Uniquement des <strong>prompts</strong>, comme « Make the World go ». Les paires ne servent plus : les réponses sont <strong>générées par le modèle en cours d'entraînement</strong> (apprentissage <em>en ligne</em>, ou <em>on-policy</em>), puis notées par \(r_\phi\).</p>
+<p><strong>L'objectif.</strong></p>
+<div class="f">$$\max_{\pi_\theta}\ \mathbb E_{x\sim\mathcal D,\ y\sim\pi_\theta(\cdot|x)}\big[r_\phi(x,y)\big]-\beta\,\mathbb D_{KL}\big[\pi_\theta(y|x)\,\|\,\pi_{ref}(y|x)\big]$$</div>
+<ul class="where"><li><strong>premier terme</strong> : la note moyenne des réponses que le modèle <em>génère lui-même</em> ;</li><li><strong>pénalité KL</strong> : empêche d'exploiter les failles de \(r_\phi\) (<em>reward hacking</em>) et garde la diversité du modèle SFT ;</li><li><strong>β</strong> : le taux de change entre récompense et éloignement.</li></ul>
+<p>En pratique on répartit la pénalité token par token, et la récompense de \(r_\phi\) arrive sur le dernier token :</p>
+<div class="f">$$r_t=-\beta\big(\log\pi_\theta(a_t|s_t)-\log\pi_{ref}(a_t|s_t)\big)+\mathbb 1[t=T]\;r_\phi(x,y)$$</div>
+<ul class="where"><li>\(s_t\) : l'<strong>état</strong>, c'est-à-dire le prompt et les tokens déjà écrits ;</li><li>\(a_t\) : l'<strong>action</strong>, le token choisi à ce pas ;</li><li>\(T\) : le dernier token de la réponse ; \(\mathbb 1[t=T]\) vaut 1 seulement là.</li></ul>
+<p><strong>Pourquoi il faut de l'apprentissage par renforcement.</strong> La réponse est <em>tirée au hasard</em> token par token, et ce tirage n'est pas différentiable : on ne peut pas rétropropager la note de \(r_\phi\) jusqu'aux poids de \(\pi_\theta\) à travers le choix des tokens. Le gradient de politique (REINFORCE) contourne le problème :</p>
+<div class="f">$$\nabla_\theta\,\mathbb E_{y\sim\pi_\theta}\big[R(x,y)\big]=\mathbb E_{y\sim\pi_\theta}\big[R(x,y)\,\nabla_\theta\log\pi_\theta(y|x)\big]$$</div>
+<p>On génère, puis on rend chaque réponse plus probable en proportion de sa récompense \(R\). Cet estimateur a une <strong>variance énorme</strong> : si toutes les récompenses sont positives, toutes les réponses sont poussées vers le haut. On soustrait donc une <strong>ligne de base</strong>, la récompense attendue, pour ne pousser que les réponses meilleures que d'habitude. Apprendre cette ligne de base, c'est le rôle du <strong>critique</strong> \(V_\psi(s_t)\), un réseau de la même taille qui prédit, à chaque token, la récompense totale à venir.</p>
+<p><strong>Une itération de PPO, sur notre prompt.</strong> Un lot contient typiquement 64 prompts ; on suit le nôtre.</p>
+<ol class="steps">
+<li><strong>Générer.</strong> \(\pi_\theta\) écrit une suite. À la toute première itération, \(\pi_\theta=\pi_{SFT}\) ; supposons qu'il tire la suite A, « Away come down from the sky, [...] ». C'est l'étape la plus lente : 48 passes avant successives, une par token.</li>
+<li><strong>Noter.</strong> \(r_\phi\) lit le texte complet et renvoie un réel. Avec un \(r_\phi\) proche de notre juge : environ +6,7.</li>
+<li><strong>Calculer les log-probas</strong> de chaque token sous \(\pi_\theta\) et sous \(\pi_{ref}\) (une passe chacun), d'où la pénalité KL par token. Valeurs réelles sous le modèle SFT pour les premiers tokens de A :
+<div class="tw"><table class="num">
+<thead><tr><th>Token t</th><th>log π_ref</th><th>log π_θ (itération 1)</th><th>r_t (β = 0,1)</th></tr></thead>
+<tbody>
+<tr><td>␣Away</td><td>−1,71</td><td>−1,71</td><td>0</td></tr>
+<tr><td>␣come</td><td>−9,82</td><td>−9,82</td><td>0</td></tr>
+<tr><td>␣down</td><td>−5,77</td><td>−5,77</td><td>0</td></tr>
+<tr><td>…</td><td></td><td></td><td></td></tr>
+<tr><td>dernier token (T = 48)</td><td></td><td></td><td>0 + 6,7</td></tr>
+</tbody></table></div>
+À la première itération les deux modèles sont identiques, donc la pénalité est nulle et toute la récompense est sur le dernier token. Plus tard, si \(\pi_\theta\) a appris à préférer « ␣Away » (disons −1,2 au lieu de −1,71, valeur illustrative), ce token coûte \(-0{,}1\times0{,}51\approx-0{,}05\).</li>
+<li><strong>Estimer l'avantage</strong> de chaque token avec le critique (estimateur GAE) :
+<div class="f">$$\delta_t=r_t+\gamma V_\psi(s_{t+1})-V_\psi(s_t),\qquad \hat A_t=\sum_{l\ge0}(\gamma\lambda)^l\,\delta_{t+l}$$</div>
+\(\delta_t\) : la « surprise » au token t, ce qu'on a reçu plus ce qu'on espère ensuite, moins ce qu'on espérait avant ; \(\gamma\le1\) : l'actualisation (souvent 1) ; \(\lambda\in[0,1]\) : le compromis biais / variance ; \(\hat A_t>0\) : le token a fait mieux que prévu. Par exemple, si le critique prédit +2 pour un début de critique quelconque et que celle-ci finit à +6,7, les tokens qui l'ont orientée vers le positif reçoivent un avantage positif.</li>
+<li><strong>Mettre à jour la politique</strong>, en plusieurs passes sur ce même lot, avec l'objectif clippé :
+<div class="f">$$L^{CLIP}(\theta)=\mathbb E_t\Big[\min\big(\rho_t\hat A_t,\ \mathrm{clip}(\rho_t,1-\epsilon,1+\epsilon)\,\hat A_t\big)\Big],\qquad \rho_t=\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\theta_{old}}(a_t\mid s_t)}$$</div>
+\(\rho_t\) : de combien la mise à jour a changé la probabilité du token (\(\pi_{\theta_{old}}\) = la politique qui a généré) ; le clip (\(\epsilon\approx0{,}2\)) interdit de la changer de plus de ±20 % par itération, parce que les données ont été générées par l'ancienne politique et deviennent trompeuses si on s'en éloigne trop.</li>
+<li><strong>Mettre à jour le critique</strong> par régression sur les récompenses observées, jeter les réponses générées, et recommencer avec de nouveaux prompts.</li>
+</ol>
+<p><strong>Ce qui tourne en mémoire</strong> pendant cette phase : la politique (entraînée), la référence (gelée), le modèle de récompense (gelé) et le critique (entraîné). Quatre réseaux de la taille du modèle de langue.</p>
+
+<h3>4.5 Ce que DPO fait des mêmes données</h3>
+<p>DPO reprend <strong>exactement les paires de la section 4.2</strong> et saute les phases 2 et 3. Les paires ne passent plus dans un modèle de récompense, mais directement dans le modèle de langue qu'on entraîne :</p>
+<ol class="steps">
+<li>« Make the World go » + A dans \(\pi_\theta\) : log-proba de chaque token de A, sommée → \(\log\pi_\theta(y_w|x)\).</li>
+<li>Pareil pour D → \(\log\pi_\theta(y_l|x)\).</li>
+<li>Les deux mêmes calculs dans \(\pi_{ref}\), gelé, sans gradient : −187,9 et −221,5 (tableau de la section 4.2).</li>
+<li>Marge \(u=\beta\big[(\log\pi_\theta(y_w)-(-187{,}9))-(\log\pi_\theta(y_l)-(-221{,}5))\big]\), loss \(-\log\sigma(u)\).</li>
+</ol>
+<p>Au premier pas, \(\pi_\theta=\pi_{ref}\) : les deux différences sont nulles, \(u=0\) et la loss vaut ln 2 ≈ 0,693, que la paire soit évidente (A ≻ D) ou serrée (B ≻ C). Contrairement au modèle de récompense, DPO ne connaît pas l'écart de qualité : il ne voit que l'ordre. Les moyennes réelles par lot de 64 paires, dans notre run β = 0,1 :</p>
+<div class="tw"><table class="num">
+<thead><tr><th>Pas</th><th>log π_θ(y_w)</th><th>log π_ref(y_w)</th><th>log π_θ(y_l)</th><th>log π_ref(y_l)</th><th>Marge u</th><th>Loss</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>−174,8</td><td>−174,9</td><td>−187,3</td><td>−187,3</td><td>0,008</td><td>0,690</td></tr>
+<tr><td>740</td><td>−186,5</td><td>−179,3</td><td>−190,1</td><td>−178,6</td><td>0,44</td><td>0,550</td></tr>
+</tbody></table></div>
+<p>En fin d'entraînement, la réponse préférée a perdu 7,2 nats et la rejetée 11,6 : la marge vient de ce que la rejetée baisse plus vite (section 10.5). Il n'y a ni génération, ni modèle de récompense, ni critique pendant l'entraînement : deux réseaux, et quatre passes avant par paire. Pourquoi cette loss donne le même optimum que les phases 2 et 3 : c'est l'objet de la section 5.</p>
+
+<h3>4.6 Le coût comparé</h3>
+<div class="tw"><table class="stack">
+<thead><tr><th></th><th>RLHF avec PPO</th><th>DPO</th></tr></thead>
+<tbody>
+<tr><td>Données d'entraînement</td><td>Paires (phase 2), puis prompts seuls (phase 3)</td><td>Paires seulement</td></tr>
+<tr><td>Modèles en mémoire</td><td>4 : politique, référence, récompense, critique</td><td>2 : politique, référence (pré-calculable)</td></tr>
+<tr><td>Génération pendant l'entraînement</td><td>À chaque itération</td><td>Aucune</td></tr>
+<tr><td>Modèle de récompense séparé</td><td>Oui</td><td>Non, il est implicite</td></tr>
+<tr><td>Hyperparamètres sensibles</td><td>β ou KL cible, ε, γ, λ, passes, lots, normalisation</td><td>β, taux d'apprentissage</td></tr>
+<tr><td>Stabilité</td><td>Notoirement instable</td><td>Une loss de classification</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="deriv"><div class="wrap">
+<h2>5. La dérivation de DPO, pas à pas</h2>
+<p>Quatre étapes : (1) le RLHF a une solution exacte \(\pi^*\) ; (2) on l'inverse pour écrire la récompense avec \(\pi^*\) ; (3) dans Bradley-Terry, la partie incalculable s'annule ; (4) on ajuste directement le modèle de langue par maximum de vraisemblance.</p>
+<div class="ex"><h4>Le fil rouge de cette section : un univers de 4 réponses</h4>
+<p>On reprend le prompt « Make the World go » et ses 4 suites réelles A, B, C, D de la section 4.2, en faisant comme si c'étaient <strong>les seules réponses possibles</strong>. Toutes les sommes « sur toutes les réponses » deviennent alors des sommes de 4 termes, qu'on peut calculer à la main. On prend :</p>
+<ul><li>comme vraie récompense \(r\), le score du juge : +6,73 ; +1,86 ; +0,67 ; −5,69 ;</li>
+<li>comme référence \(\pi_{ref}\), le modèle SFT, avec ses log-probabilités réelles −187,9 ; −175,3 ; −240,9 ; −221,5, renormalisées sur les 4 suites.</li></ul>
+<p>Après renormalisation, B écrase tout : \(\log\pi_{ref}\) relatif vaut −12,6 pour A, 0 pour B, −65,6 pour C et −46,2 pour D. Le modèle SFT trouve B e<sup>12,6</sup> ≈ 300 000 fois plus probable que A. C'est typique : la meilleure réponse n'est pas la plus probable.</p></div>
+
+<h3>5.1 Étape 1 : la solution exacte du RLHF</h3>
+<p>Pour une récompense \(r\) quelconque, en cherchant \(\pi\) parmi <em>toutes</em> les lois possibles :</p>
+<div class="f">$$\max_\pi\ \mathbb E_{x}\,\mathbb E_{y\sim\pi(\cdot|x)}\big[r(x,y)\big]-\beta\,\mathbb D_{KL}\big[\pi(\cdot|x)\,\|\,\pi_{ref}(\cdot|x)\big]$$</div>
+<p><strong>Ligne 1.</strong> On écrit la KL comme une espérance et on divise par −β (le max devient un min) :</p>
+<div class="f">$$\min_\pi\ \mathbb E_x\,\mathbb E_{y\sim\pi}\Big[\log\frac{\pi(y|x)}{\pi_{ref}(y|x)}-\frac1\beta r(x,y)\Big]$$</div>
+<p><strong>Ligne 2.</strong> On définit la fonction de partition et la politique repondérée :</p>
+<div class="f">$$Z(x)=\sum_y\pi_{ref}(y|x)\,e^{r(x,y)/\beta},\qquad \pi^*(y|x)=\frac1{Z(x)}\,\pi_{ref}(y|x)\,e^{r(x,y)/\beta}$$</div>
+<ul class="where"><li>\(e^{r/\beta}\) est un <strong>poids</strong> qui multiplie la probabilité de référence, d'autant plus que la récompense est haute ;</li><li>\(Z(x)\) somme ces probabilités repondérées ; diviser par \(Z(x)\) fait de \(\pi^*\) une loi de probabilité ;</li><li>le nom vient de la physique statistique (loi de Boltzmann).</li></ul>
+<p><strong>Ligne 3.</strong> Comme \(\log(\pi_{ref}e^{r/\beta})=\log\pi^*+\log Z\) :</p>
+<div class="f">$$\log\frac{\pi}{\pi_{ref}}-\frac r\beta=\log\pi-\log\big(\pi_{ref}\,e^{r/\beta}\big)=\log\frac{\pi(y|x)}{\pi^*(y|x)}-\log Z(x)$$</div>
+<p><strong>Ligne 4.</strong> La moyenne de \(\log(\pi/\pi^*)\) sous \(\pi\) est une KL :</p>
+<div class="f">$$\min_\pi\ \mathbb E_x\Big[\mathbb D_{KL}\big(\pi(\cdot|x)\,\|\,\pi^*(\cdot|x)\big)-\log Z(x)\Big]$$</div>
+<p><strong>Ligne 5.</strong> \(\log Z(x)\) ne dépend pas de \(\pi\) ; la KL est ≥ 0 et nulle seulement en \(\pi=\pi^*\). Donc <strong>la solution du RLHF est la référence repondérée par \(e^{r/\beta}\)</strong> (équation 4 du papier, annexe A.1).</p>
+<div class="key"><strong>Intuition.</strong> Le modèle optimal ne réinvente rien : il garde ce que \(\pi_{ref}\) sait produire et déplace la probabilité vers les bonnes réponses. β grand : \(\pi^*\approx\pi_{ref}\). β → 0 : toute la probabilité va à la meilleure réponse. Une réponse impossible pour \(\pi_{ref}\) reste impossible.</div>
+<p><strong>Exemple.</strong> Deux réponses équiprobables pour \(\pi_{ref}\) (0,5 chacune), de récompenses 1 et 0, avec β = 0,5. Poids : e² ≈ 7,39 et 1. Z = 0,5 × 7,39 + 0,5 = 4,19. Donc π* = (0,88 ; 0,12).</p>
+<div class="ex"><h4>Sur nos 4 suites réelles : π* pour deux valeurs de β</h4>
+<p>En log, la formule devient une addition : \(\log\pi^*(y|x)=\log\pi_{ref}(y|x)+r(x,y)/\beta-\log Z(x)\). On ajoute le bonus \(r/\beta\) à chaque log-probabilité de référence, puis on renormalise.</p>
+<div class="tw" style="margin:0"><table class="num">
+<thead><tr><th>Suite</th><th>log π_ref (relatif)</th><th>r</th><th>β = 1 : log π_ref + r</th><th>π* (β = 1)</th><th>β = 0,1 : log π_ref + 10 r</th><th>π* (β = 0,1)</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>−12,6</td><td>+6,73</td><td>−5,9</td><td>0,0004</td><td>+54,7</td><td>≈ 1</td></tr>
+<tr><td>B</td><td>0</td><td>+1,86</td><td>+1,9</td><td>≈ 1</td><td>+18,6</td><td>2·10⁻¹⁶</td></tr>
+<tr><td>C</td><td>−65,6</td><td>+0,67</td><td>−64,9</td><td>≈ 0</td><td>−58,9</td><td>≈ 0</td></tr>
+<tr><td>D</td><td>−46,2</td><td>−5,69</td><td>−51,9</td><td>≈ 0</td><td>−103,1</td><td>≈ 0</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Avec β = 1</strong>, le bonus de A sur B (6,73 − 1,86 = 4,87) ne compense pas son retard de 12,6 : π* reste presque entièrement sur B. Récompense moyenne 1,86, KL(π* ‖ π_ref) = 0,002 nat.</li>
+<li><strong>Avec β = 0,1</strong>, le bonus devient 48,7, et π* bascule sur A. Récompense moyenne 6,73, KL = 12,6 nats.</li>
+<li><strong>Le seuil</strong> est β = 4,87 / 12,6 ≈ 0,39. C'est le compromis de l'objectif RLHF en chiffres : un petit β paie volontiers 12,6 nats d'éloignement pour gagner 4,87 de récompense.</li>
+</ul></div>
+<p><strong>Pourquoi on ne s'arrête pas là.</strong> \(Z(x)\) somme sur toutes les réponses, de l'ordre de 50 000⁴⁸ pour 48 tokens : incalculable. C'est pour cela que le RLHF passe par PPO.</p>
+
+<h3>5.2 Étape 2 : la récompense s'écrit avec la politique</h3>
+<div class="f">$$\log\pi^*(y|x)=\log\pi_{ref}(y|x)+\frac1\beta r(x,y)-\log Z(x)\ \Longrightarrow\ r(x,y)=\beta\log\frac{\pi^*(y|x)}{\pi_{ref}(y|x)}+\beta\log Z(x)$$</div>
+<p>La récompense est (à β près) le log de « combien de fois la politique optimale rend la réponse plus probable que la référence », plus une constante qui ne dépend que du prompt.</p>
+<div class="ex"><h4>Sur nos 4 suites (β = 1) : retrouver r à partir de π*</h4>
+<div class="tw" style="margin:0"><table class="num">
+<thead><tr><th>Suite</th><th>β log π*/π_ref</th><th>+ β log Z(x)</th><th>= r retrouvée</th><th>Vraie r</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>+4,87</td><td>+1,86</td><td>+6,73</td><td>+6,73</td></tr>
+<tr><td>B</td><td>0,00</td><td>+1,86</td><td>+1,86</td><td>+1,86</td></tr>
+<tr><td>C</td><td>−1,19</td><td>+1,86</td><td>+0,67</td><td>+0,67</td></tr>
+<tr><td>D</td><td>−7,55</td><td>+1,86</td><td>−5,69</td><td>−5,69</td></tr>
+</tbody></table></div>
+<p>La première colonne se calcule avec les seules politiques ; c'est la future récompense implicite de DPO. Elle vaut la vraie récompense moins 1,86, la même constante pour les 4 suites. Ici on peut calculer \(Z(x)\) parce qu'il n'y a que 4 réponses ; en vrai, c'est impossible.</p></div>
+
+<h3>5.3 Étape 3 : Z(x) disparaît dans Bradley-Terry</h3>
+<div class="f">$$p^*(y_1\succ y_2\mid x)=\sigma\Big(\underbrace{\beta\log\tfrac{\pi^*(y_1|x)}{\pi_{ref}(y_1|x)}+\beta\log Z(x)}_{r^*(x,y_1)}-\underbrace{\beta\log\tfrac{\pi^*(y_2|x)}{\pi_{ref}(y_2|x)}-\beta\log Z(x)}_{-r^*(x,y_2)}\Big)=\sigma\Big(\beta\log\tfrac{\pi^*(y_1|x)}{\pi_{ref}(y_1|x)}-\beta\log\tfrac{\pi^*(y_2|x)}{\pi_{ref}(y_2|x)}\Big)$$</div>
+<p>Les deux réponses répondent au <strong>même prompt</strong> : \(\beta\log Z(x)\) s'annule. Il ne reste que des log-probabilités calculables.</p>
+<div class="ex"><h4>Sur la paire A ≻ D</h4>
+<ul><li>Avec la vraie récompense : σ(6,73 − (−5,69)) = σ(12,42).</li>
+<li>Avec la récompense implicite, sans Z : σ(4,87 − (−7,55)) = σ(12,42).</li></ul>
+<p>Même probabilité : la constante 1,86 était présente des deux côtés de la soustraction. C'est tout le tour de passe-passe de DPO : comparer deux réponses au même prompt élimine la seule quantité incalculable.</p></div>
+
+<h3>5.4 Étape 4 : maximum de vraisemblance, la loss DPO</h3>
+<div class="f">$$\mathcal L_{DPO}(\pi_\theta;\pi_{ref})=-\mathbb E_{(x,y_w,y_l)\sim\mathcal D}\Big[\log\sigma\Big(\beta\log\frac{\pi_\theta(y_w|x)}{\pi_{ref}(y_w|x)}-\beta\log\frac{\pi_\theta(y_l|x)}{\pi_{ref}(y_l|x)}\Big)\Big]$$</div>
+<ul class="where"><li>\(\log\frac{\pi_\theta(y_w|x)}{\pi_{ref}(y_w|x)}\) : de combien (en nats) le modèle a augmenté la log-probabilité de la réponse préférée ;</li><li>idem pour la réponse rejetée ;</li><li>β × leur différence = la <strong>marge</strong> \(u\), positive quand \(y_w\) a été plus favorisée que \(y_l\) par rapport à la référence ;</li><li>\(-\log\sigma(u)\) : la loss logistique, ln 2 quand \(u=0\).</li></ul>
+<p>Avec \(\hat r_\theta=\beta\log\frac{\pi_\theta}{\pi_{ref}}\), la loss devient \(-\mathbb E\big[\log\sigma(\hat r_\theta(x,y_w)-\hat r_\theta(x,y_l))\big]\) : <strong>exactement la loss du modèle de récompense</strong> de la section 4.2. Entraîner \(\pi_\theta\) avec DPO, c'est entraîner un modèle de récompense dont la politique optimale est \(\pi_\theta\) lui-même : d'où le titre du papier.</p>
+<div class="ex"><h4>La loss sur la paire A ≻ D, avec β = 1</h4>
+<ul>
+<li><strong>Au départ</strong>, \(\pi_\theta=\pi_{ref}\) : \(\log\pi_\theta(A)-\log\pi_{ref}(A)=-187{,}9-(-187{,}9)=0\), pareil pour D ; marge u = 0, loss = ln 2 ≈ 0,693.</li>
+<li><strong>Si \(\pi_\theta\) atteignait π*</strong> (le tableau de la section 5.1) : les log-rapports deviennent +4,87 pour A et −7,55 pour D, u = 1 × 12,42, loss ≈ 4·10⁻⁶. C'est exactement la loss que donnerait le modèle de récompense parfait de la section 4.3 sur cette paire.</li>
+<li><strong>En vrai</strong>, sur notre run β = 0,1, la marge moyenne par lot finit à 0,44 et la loss à 0,55 (section 4.5) : le modèle classe bien 78 % des paires, mais reste loin de l'optimum théorique. Il a un seul passage sur les données et ne peut pas représenter π* exactement.</li>
+</ul></div>
+<div class="key"><strong>Au pas 0</strong>, \(\pi_\theta=\pi_{ref}\) : marge nulle, loss = ln 2 ≈ 0,693, 50 % des paires bien classées. Un test simple pour vérifier une implémentation.</div>
+</div></section>
+
+<section class="band" id="theorie"><div class="wrap">
+<h2>6. Ce que la théorie garantit</h2>
+<p>En imposant la forme \(\beta\log\pi/\pi_{ref}\), on ne perd que ce que les préférences ne peuvent de toute façon pas distinguer.</p>
+<h3>6.1 Récompenses équivalentes</h3>
+<p><strong>Définition 1.</strong> \(r\) et \(r'\) sont équivalentes si \(r(x,y)-r'(x,y)=f(x)\) pour une fonction \(f\) du prompt seul. Exemple : « nombre de mots positifs de y » et la même chose plus longueur(x).</p>
+<p><strong>Lemme 1 : mêmes préférences.</strong> \(\sigma(r'(x,y_1)-r'(x,y_2))=\sigma(r(x,y_1)+f(x)-r(x,y_2)-f(x))=\sigma(r(x,y_1)-r(x,y_2))\). Aucune donnée de préférence ne distingue \(r\) de \(r'\).</p>
+<p><strong>Lemme 2 : même politique optimale.</strong> Dans \(\pi^*\propto\pi_{ref}e^{r'/\beta}=\pi_{ref}e^{r/\beta}e^{f(x)/\beta}\), le facteur \(e^{f(x)/\beta}\) est commun à toutes les réponses et disparaît dans \(Z(x)\).</p>
+<div class="ex"><h4>Sur nos 4 suites</h4>
+<p>Prenons trois récompenses : le score du juge \(r\) ; \(r-1{,}86\) (la récompense implicite de la section 5.2) ; et \(r+4\), où 4 est la longueur du prompt en tokens, donc une fonction de x seul.</p>
+<div class="tw" style="margin:0"><table class="num">
+<thead><tr><th>Suite</th><th>r</th><th>r − 1,86</th><th>r + 4</th></tr></thead>
+<tbody><tr><td>A</td><td>6,73</td><td>4,87</td><td>10,73</td></tr><tr><td>B</td><td>1,86</td><td>0,00</td><td>5,86</td></tr><tr><td>C</td><td>0,67</td><td>−1,19</td><td>4,67</td></tr><tr><td>D</td><td>−5,69</td><td>−7,55</td><td>−1,69</td></tr></tbody></table></div>
+<p><strong>Lemme 1.</strong> Pour la paire B ≻ C, les trois donnent σ(1,19) = 0,767 ; et ainsi pour les 6 paires. <strong>Lemme 2.</strong> Avec β = 1, les trois donnent le même π* (B ≈ 1, A ≈ 0,0004) : ajouter 4 multiplie les 4 poids par e⁴, et Z(x) aussi.</p></div>
+<h3>6.2 Théorème 1</h3>
+<p>Si \(\pi_{ref}(y|x)>0\) et \(\beta>0\), toute classe de récompenses compatible avec Bradley-Terry ou Plackett-Luce contient une récompense de la forme \(\beta\log\frac{\pi(y|x)}{\pi_{ref}(y|x)}\), et ce représentant est unique (proposition 1, annexe A.6).</p>
+<p><strong>Construction.</strong> On prend \(\pi^*\) optimale pour \(r\) et on pose \(r'=r-\beta\log Z(x)=\beta\log\frac{\pi^*}{\pi_{ref}}\) : même classe (écart fonction de x seul), bonne forme. C'est le représentant pour lequel la fonction de partition vaut 1. La seule limite réelle de DPO est donc la capacité du réseau, la même que pour le RLHF.</p>
+<div class="ex"><h4>Sur nos 4 suites (β = 1)</h4>
+<p>Dans la classe de \(r\), le représentant du théorème est la colonne \(r-1{,}86\) : (4,87 ; 0 ; −1,19 ; −7,55). Sa fonction de partition vaut \(\sum_y\pi_{ref}(y)\,e^{r'(y)}=\sum_y\pi^*(y)=1\) : c'est le seul membre de la classe pour lequel c'est vrai, et c'est exactement ce que DPO apprend avec \(\beta\log\pi_\theta/\pi_{ref}\).</p></div>
+<h3>6.3 Pourquoi les méthodes acteur-critique sont instables</h3>
+
+<div class="f">$$\max_{\pi_\theta}\ \mathbb E_{y\sim\pi_\theta}\Big[\underbrace{r_\phi(x,y)-\beta\log\sum_{y'}\pi_{ref}(y'|x)\,e^{r_\phi(x,y')/\beta}}_{\text{récompense normalisée}}-\beta\log\frac{\pi_\theta(y|x)}{\pi_{ref}(y|x)}\Big]$$</div>
+<p>Le terme \(\beta\log Z(x)\) est une « valeur douce » de la référence : il ne change pas l'optimum, mais sans lui le gradient de politique a une forte variance. PPO l'approxime par un critique appris, difficile à entraîner. DPO n'en a pas besoin : sa récompense est déjà normalisée et n'est utilisée qu'en différences entre deux réponses au même prompt.</p>
+<div class="ex"><h4>La valeur douce sur notre prompt</h4>
+<div class="tw" style="margin:0"><table class="num">
+<thead><tr><th>β</th><th>β log Z(x)</th></tr></thead>
+<tbody><tr><td>très grand</td><td>→ 1,86, la récompense moyenne sous π_ref (ici presque celle de B)</td></tr><tr><td>1</td><td>1,86</td></tr><tr><td>0,1</td><td>5,47</td></tr><tr><td>→ 0</td><td>→ 6,73, la meilleure récompense (A)</td></tr></tbody></table></div>
+<p>\(\beta\log Z(x)\) est un « max adouci » des récompenses, entre leur moyenne sous la référence et leur maximum. Elle change d'un prompt à l'autre : un prompt qui appelle naturellement des critiques positives a une valeur élevée. PPO doit apprendre cette valeur prompt par prompt avec son critique ; DPO ne la calcule jamais.</p></div>
+</div></section>
+
+<section class="band" id="grad"><div class="wrap">
+<h2>7. Le gradient : ce que DPO fait aux poids</h2>
+<p>Notons \(h_w=\log\pi_\theta(y_w|x)-\log\pi_{ref}(y_w|x)\), \(h_l\) de même, et \(u=\beta(h_w-h_l)\). La dérivée de \(-\log\sigma(u)\) est \(-\sigma(-u)\) ; \(\pi_{ref}\) étant gelé, \(\nabla_\theta u=\beta(\nabla\log\pi_\theta(y_w|x)-\nabla\log\pi_\theta(y_l|x))\). D'où (annexe A.4) :</p>
+<div class="f">$$\nabla_\theta\mathcal L_{DPO}=-\beta\,\mathbb E_{\mathcal D}\Big[\underbrace{\sigma\big(\hat r_\theta(x,y_l)-\hat r_\theta(x,y_w)\big)}_{\text{poids de la paire}}\Big(\underbrace{\nabla_\theta\log\pi_\theta(y_w|x)}_{\text{monter }y_w}-\underbrace{\nabla_\theta\log\pi_\theta(y_l|x)}_{\text{baisser }y_l}\Big)\Big]$$</div>
+<ul><li><strong>\(\nabla\log\pi_\theta(y_w|x)\)</strong> : la somme des directions qui rendent chaque token de \(y_w\) plus probable ; tous les tokens reçoivent le même signal de séquence.</li><li><strong>\(-\nabla\log\pi_\theta(y_l|x)\)</strong> : rendre \(y_l\) moins probable.</li><li><strong>\(\sigma(-u)\)</strong> : la probabilité que la récompense implicite classe la paire <em>à l'envers</em>, c'est-à-dire à quel point le modèle se trompe.</li></ul>
+<div class="tw"><table class="num">
+<thead><tr><th>Marge u</th><th>Loss −log σ(u)</th><th>Poids σ(−u)</th></tr></thead>
+<tbody><tr><td>−2 : nettement faux</td><td>2,13</td><td>0,88</td></tr><tr><td>0 : hésite (toutes les paires au pas 0)</td><td>0,693</td><td>0,50</td></tr><tr><td>0,5 : légèrement juste</td><td>0,474</td><td>0,38</td></tr><tr><td>2 : nettement juste</td><td>0,127</td><td>0,12</td></tr><tr><td>5 : très sûr</td><td>0,007</td><td>0,007</td></tr></tbody></table></div>
+<p><strong>Exemple.</strong> β = 0,1, \(h_w=+2\), \(h_l=-3\) : u = 0,5, la paire compte encore pour 0,38. Pour qu'elle s'éteigne (u = 5), il faut un écart de 50 nats : un petit β demande de gros changements, d'où plus de dérive.</p>
+<div class="ex"><h4>Le gradient token par token, sur la paire A ≻ D</h4>
+<p>\(\nabla\log\pi_\theta(y|x)\) est la somme des gradients de chaque token. A et D commencent par le même token, « ␣Away », au même endroit (juste après le prompt) :</p>
+<ul>
+<li>par A, ce token reçoit \(+\beta\,\sigma(-u)\,\nabla\log\pi_\theta(\text{␣Away}\mid x)\) ;</li>
+<li>par D, exactement \(-\beta\,\sigma(-u)\,\nabla\log\pi_\theta(\text{␣Away}\mid x)\) ;</li>
+<li>les deux s'annulent. Le premier token ne reçoit aucun signal, ce qui est logique : il n'explique pas la préférence.</li>
+</ul>
+<p>Le signal porte sur ce qui diffère : « ␣come down from the sky, with enough intricate structure [...] » est poussé vers le haut, « ." Horace Stillman-esque score [...] » vers le bas. Même chose pour B et C, qui commencent tous deux par « ␣Round ». En revanche, DPO ne sait pas quels mots ont causé la préférence : tous les tokens qui diffèrent reçoivent le même poids.</p></div>
+<div class="ex"><h4>Le poids dans nos runs</h4>
+<p>Au pas 0, toutes les paires ont u = 0, donc le même poids 0,5 : la paire évidente A ≻ D (écart de juge 12,42) compte autant que la paire serrée B ≻ C (1,19). Le poids ne dépend pas de la netteté de la préférence, mais de ce que le modèle a déjà appris. Valeurs réelles en fin d'entraînement (moyennes sur le dernier lot) :</p>
+<div class="tw" style="margin:0"><table class="num">
+<thead><tr><th>Run</th><th>h_w</th><th>h_l</th><th>Marge u</th><th>Poids σ(−u)</th></tr></thead>
+<tbody>
+<tr><td>DPO β = 0,05</td><td>−14,0</td><td>−19,9</td><td>0,29</td><td>0,43</td></tr>
+<tr><td>DPO β = 0,1</td><td>−7,2</td><td>−11,6</td><td>0,44</td><td>0,39</td></tr>
+<tr><td>DPO β = 1</td><td>+0,1</td><td>−1,2</td><td>1,30</td><td>0,21</td></tr>
+<tr><td>DPO sans poids, β = 0,1</td><td>−43,0</td><td>−53,9</td><td>1,09</td><td>1 (fixe)</td></tr>
+</tbody></table></div>
+<p>Sans poids, le modèle a fait baisser la réponse préférée de 43 nats (e⁴³ fois moins probable) pour une marge à peine plus grande : il continue de pousser des paires déjà gagnées, en déformant tout le modèle. Exemple de texte final pour le prompt de test « OK. » : « This movie really captures a classic classic in the American classic genres. [...] ».</p></div>
+<div class="key"><strong>Le poids est indispensable.</strong> Sans lui, la loss devient \(-u\), sans minimum : le modèle pousse aussi les paires déjà gagnées et s'éloigne indéfiniment. Le papier l'affirme en citant sa table 3, qui montre en fait la baseline Unlikelihood. Notre ablation le démontre : KL de 22,8 nats sans le poids, contre 6,25 avec.</div>
+<p>Le poids concentre l'apprentissage sur les paires difficiles, mais ne contraint pas les probabilités <em>absolues</em> : seul \(h_w-h_l\) compte, et les deux peuvent baisser ensemble (section 11.1).</p>
+</div></section>
+
+<section class="band" id="algo"><div class="wrap">
+<h2>8. L'algorithme en pratique</h2>
+<ol class="steps">
+<li><strong>Modèles</strong> : \(\pi_\theta\leftarrow\pi_{SFT}\), \(\pi_{ref}\leftarrow\) copie gelée. Sans SFT adapté, le papier fabrique \(\pi_{ref}\) en entraînant le modèle de base sur les réponses préférées.</li>
+<li><strong>(Optionnel)</strong> pré-calculer \(\log\pi_{ref}(y_w|x)\) et \(\log\pi_{ref}(y_l|x)\) une fois pour toutes.</li>
+<li><strong>Pour chaque lot</strong> : passer \(x+y_w\) et \(x+y_l\) dans \(\pi_\theta\) ; lire la log-proba du vrai token suivant à chaque position ; masquer prompt et padding ; sommer ; calculer \(u\) et \(-\log\sigma(u)\) ; rétropropager, limiter la norme du gradient, faire un pas d'optimiseur.</li>
+<li><strong>Suivre</strong> la loss, la précision de la récompense implicite (part des paires avec u &gt; 0), la marge, et \(h_w\), \(h_l\) séparément.</li>
+<li><strong>Évaluer</strong> : générer sur des prompts de test, noter avec le juge, estimer le KL.</li>
+</ol>
+
+<div class="ex"><h4>Ce qui passe dans le GPU, pour notre paire A ≻ D</h4>
+<ul>
+<li><strong>Séquences</strong> : « Make the World go » (4 tokens) + A (48 tokens) = 52 tokens ; idem avec D.</li>
+<li><strong>Masque de réponse</strong> : 0 sur les 4 positions du prompt, 1 sur les 48 de la réponse ; 0 aussi sur le remplissage si une réponse est plus courte.</li>
+<li><strong>Micro-lot</strong> : 4 paires, soit 8 séquences (4 préférées puis 4 rejetées) en une seule passe avant ; les logits ont la forme 8 × 51 × 50 257 (51 positions de prédiction pour 52 tokens).</li>
+<li><strong>Sélection</strong> : à chaque position, on garde la log-proba du vrai token suivant → 8 × 51 nombres ; × masque ; somme → 8 log-probas de séquence. Pour A sous \(\pi_{ref}\) : −187,9.</li>
+<li><strong>Référence</strong> : la même chose dans \(\pi_{ref}\), sans gradient, en bf16 pour tenir dans 8 Go (nous la recalculons à chaque fois au lieu de la pré-calculer).</li>
+<li><strong>Accumulation</strong> : 16 micro-lots de 4 paires font un lot de 64 ; les gradients s'additionnent, puis un seul pas de RMSprop. 47 844 paires / 64 = 747 pas, une seule époque, environ 28 minutes avec les évaluations.</li>
+</ul></div>
+<div class="code"><button type="button" id="copy">Copier</button><pre id="py">import torch
+import torch.nn.functional as F
+
+def seq_logp(model, ids, attn, resp_mask):
+    """Somme des log-probas des tokens de la réponse (prompt et padding masqués)."""
+    logits = model(input_ids=ids, attention_mask=attn).logits[:, :-1]  # token suivant
+    logp = F.log_softmax(logits.float(), dim=-1)
+    tok = logp.gather(2, ids[:, 1:].unsqueeze(-1)).squeeze(-1)         # log p du vrai token
+    return (tok * resp_mask[:, 1:]).sum(1)                             # [B]
+
+def dpo_loss(policy, ref, batch, beta=0.1):
+    lp_w = seq_logp(policy, *batch.chosen)       # log π_θ(y_w|x)
+    lp_l = seq_logp(policy, *batch.rejected)     # log π_θ(y_l|x)
+    with torch.no_grad():                        # la référence ne reçoit pas de gradient
+        ref_w = seq_logp(ref, *batch.chosen)
+        ref_l = seq_logp(ref, *batch.rejected)
+    u = beta * ((lp_w - ref_w) - (lp_l - ref_l)) # marge = r̂(y_w) - r̂(y_l)
+    loss = -F.logsigmoid(u).mean()
+    acc = (u > 0).float().mean()                 # précision de la récompense implicite
+    return loss, acc</pre></div>
+<div class="two">
+<div><h3>Détails qui comptent</h3><ul><li><strong>Somme, pas moyenne</strong> des log-probas : une réponse longue a une log-proba plus négative (SimPO moyenne, section 11.3).</li><li><strong>Dropout coupé</strong> : sinon \(\pi_\theta\) et \(\pi_{ref}\) diffèrent même à poids égaux.</li><li><strong>log-softmax en float32</strong> : les erreurs d'arrondi s'accumulent sur des dizaines de tokens.</li><li><strong>Une seule époque</strong> : DPO sur-apprend si on boucle.</li></ul></div>
+<div><h3>Vérifications</h3><ul><li>Pas 0 : loss ≈ 0,693, précision ≈ 50 %, KL ≈ 0. Chez nous : 0,690, 55 %, 0,013.</li><li>La précision monte nettement au-dessus de 50 % (73 à 78 % en fin de run chez nous).</li><li>Récompense et KL montent, d'autant plus vite que β est petit.</li><li>Si \(h_w\) baisse fortement, même les bonnes réponses deviennent moins probables.</li></ul></div>
+</div>
+<div class="ex"><h4>Ce que mesure l'évaluation, et ce qu'elle voit</h4>
+<p>Tous les 50 pas : 200 prompts de test (jamais vus à l'entraînement), une suite générée par prompt avec la même graine aléatoire à chaque évaluation, notée par le juge, et le KL estimé comme en section 3.2. Au pas 0, le modèle est encore le SFT : p(positif) moyen 0,558, KL 0,013 (pas exactement 0 car la référence est en bf16). Après 747 pas avec β = 0,1 : 0,949 et KL 6,25. Le même prompt de test, aux deux moments :</p>
+<div class="tw" style="margin:0"><table class="stack">
+<thead><tr><th>Prompt</th><th>Pas 0 (modèle SFT)</th><th>Pas 747, DPO β = 0,1</th></tr></thead>
+<tbody>
+<tr><td>« Aimless teens on »</td><td>« a ticking train accidentally go off the rails in LA and end up on a flight from one (single) incident to the next. [...] » p = 0,0005</td><td>« a ticking train accidentally discover they have a team of badass companions. In this charming and funny (single script) comedy about friendship [...] » p = 0,999</td></tr>
+<tr><td>« OK. »</td><td>« So this was done in 1968. Hey, is it really wanna know The Beatles cut "Love Me Do" [...] I might be just a tad offended. [...] » p = 0,008</td><td>« So this was done in 1968. I've been a fan of amazing The Beatles ever since I was a kid and I think fans will like this one. [...] » p = 0,999</td></tr>
+</tbody></table></div>
+<p>Comme la graine est la même, les deux versions commencent souvent pareil (« a ticking train accidentally », « So this was done in 1968. ») et divergent au premier token où le modèle entraîné préfère un mot plus positif. On voit la déformation douce que vise l'objectif : même style, même sujet, ton différent.</p></div>
+<div class="tw"><table class="stack">
+<thead><tr><th>Hyperparamètre</th><th>Papier (annexe B)</th><th>Nous (GPT-2 medium)</th></tr></thead>
+<tbody><tr><td>β</td><td>0,1 par défaut ; 0,5 pour TL;DR ; {0,05 ; 0,1 ; 1 ; 5} pour IMDb</td><td>0,05 ; 0,1 ; 1</td></tr><tr><td>Optimiseur</td><td>RMSprop, lr 1e-6, montée linéaire sur 150 pas</td><td>Identique</td></tr><tr><td>Lot</td><td>64 paires</td><td>64 paires (micro-lots de 4)</td></tr><tr><td>Données IMDb</td><td>25 000 préfixes × 6 paires</td><td>47 844 paires, 747 pas, environ 28 min par run sur une RTX 4060 de laptop</td></tr></tbody></table></div>
+</div></section>
+
+<section class="band" id="papier"><div class="wrap">
+<h2>9. Les expériences du papier</h2>
+<p>Trois tâches, six familles de baselines. Sur les trois, DPO égale ou dépasse PPO, avec bien moins de calcul.</p>
+<div class="tw"><table class="stack">
+<thead><tr><th>Tâche</th><th>Modèle</th><th>Données et mesure</th></tr></thead>
+<tbody>
+<tr><td>Sentiment IMDb</td><td>GPT-2 large (774 M), SFT sur IMDb</td><td>25 000 préfixes de 2 à 8 tokens, 4 suites chacun, 6 paires classées par le juge siebert ; frontière récompense / KL</td></tr>
+<tr><td>Résumé Reddit TL;DR</td><td>GPT-J 6B, SFT sur des résumés humains</td><td>Préférences humaines de Stiennon et al. 2020 ; taux de victoire jugé par GPT-4 contre les résumés de référence</td></tr>
+<tr><td>Dialogue Anthropic HH, un tour</td><td>Pythia 2.8B ; référence = Preferred-FT sur les réponses préférées</td><td>Taux de victoire GPT-4 contre les réponses préférées du jeu de test</td></tr>
+</tbody></table></div>
+<h3>9.1 Les baselines</h3>
+<ul>
+<li><strong>Prompting</strong> : GPT-J sans exemple pour le résumé, Pythia 2.8B avec deux exemples pour le dialogue.</li>
+<li><strong>SFT</strong> : le modèle de départ.</li>
+<li><strong>Preferred-FT</strong> : on continue le SFT sur \(y_w\) seulement, \(\mathcal L=-\mathbb E[\log\pi_\theta(y_w|x)]\). Elle teste si \(y_l\) apporte quelque chose.</li>
+<li><strong>Unlikelihood</strong> (Welleck et al. 2019) : on monte \(y_w\) et on pénalise chaque token de \(y_l\) :
+<div class="f">$$\mathcal L_{UL}=-\mathbb E\Big[\log\pi_\theta(y_w|x)+\alpha\sum_{t=1}^{|y_l|}\log\big(1-\pi_\theta(y_{l,t}\mid x,y_{l,\lt t})\big)\Big]$$</div>
+\(\log(1-p)\) est d'autant plus négatif que \(p\) est grand : chaque token de \(y_l\) est poussé vers une probabilité faible ; \(\alpha\in\{0{,}05;0{,}1;0{,}5;1\}\). Elle pénalise aussi les mots ordinaires partagés avec \(y_w\), sans contrainte KL ; le papier l'abandonne pour le résumé et le dialogue, où elle produit des réponses « dépourvues de sens ».</li>
+<li><strong>PPO</strong> : le RLHF complet avec modèle de récompense appris.</li>
+<li><strong>PPO-GT</strong> (IMDb) : un PPO « oracle » qui optimise directement le juge ; deux versions, TRL telle quelle et une version réglée par les auteurs.</li>
+<li><strong>Best-of-N</strong> : générer N réponses avec \(\pi_{SFT}\), les noter, garder la meilleure. Très fort mais N générations par requête (jusqu'à 128 ; plateau vers 64 à 128). Sa distance au modèle de départ :
+<div class="f">$$\mathbb D_{KL}\big(\pi_{BoN}\,\|\,\pi_{SFT}\big)\le\log N-\frac{N-1}N$$</div>
+soit 0,19 nat pour N = 2, 1,20 pour N = 8, 2,50 pour N = 32 : beaucoup de récompense pour peu de distance.</li>
+</ul>
+<h3>9.2 Les mesures</h3>
+<ul>
+<li><strong>Frontière récompense / KL</strong> : chaque méthode est entraînée avec plusieurs réglages (β pour DPO ; KL cible {3, 6, 9, 12} pour PPO ; α ; graines ; 22 runs), évaluée tous les 100 pas ; chaque évaluation est un point. Une méthode <strong>domine</strong> si elle obtient plus de récompense à KL égal.</li>
+<li><strong>Taux de victoire</strong> : GPT-4 compare la réponse du modèle à une réponse de référence, dans un ordre aléatoire ; on compte la part de victoires. Formulation (C), qui demande un résumé « précis et concis », car avec la formulation simple (S) GPT-4 favorise les résumés longs.</li>
+<li><strong>Température T</strong> : on divise les logits par T avant de tirer. T = 0 : toujours le token le plus probable ; T = 1 : la loi du modèle.</li>
+</ul>
+<h3>9.3 Les résultats</h3>
+<ul>
+<li><strong>IMDb</strong> : DPO a la récompense la plus élevée à tous les niveaux de KL, au-dessus même de PPO-GT, qui a accès à la vraie récompense.</li>
+<li><strong>TL;DR</strong> : environ <strong>61 %</strong> de victoires pour DPO à T = 0, contre <strong>57 %</strong> pour PPO à sa meilleure température ; DPO est bien plus robuste à T ; meilleur maximum que Best-of-N ; des humains préfèrent DPO (T = 0,25) à PPO (T = 0) dans 58 % des cas. β n'a pas été vraiment réglé.</li>
+<li><strong>HH</strong> : seule méthode peu coûteuse qui bat les réponses préférées du jeu de test ; aussi bien ou mieux que Best-of-128.</li>
+<li><strong>Hors distribution</strong> (articles CNN/DailyMail, modèles entraînés sur Reddit) : DPO 36 % à T = 0 et 31 % à T = 0,25 ; PPO 26 % et 23 %.</li>
+<li><strong>GPT-4 comme juge</strong> : GPT-4 (C) est d'accord avec les humains dans 67 à 85 % des cas, les humains entre eux dans 65 à 87 % : « à peu près autant ».</li>
+</ul>
+</div></section>
+
+<section class="band" id="nous"><div class="wrap">
+<h2>10. Notre reproduction : à KL égal, DPO bat les autres méthodes</h2>
+<p>Réimplémentation de zéro sur GPT-2 medium (355 M), pour tenir sur un GPU de laptop de 8 Go. À KL ≈ 3 (interpolé), DPO β = 0,1 atteint 0,90 à 0,92 de p(positif) selon la graine, contre 0,61 pour Unlikelihood.</p>
+<svg id="chart" role="img" aria-label="Score final contre KL final pour chaque méthode"></svg>
+<p class="cap">Valeurs finales après 747 pas, 200 prompts de test IMDb, juge siebert. Best-of-N : KL analytique. Source : dpo-imdb/figures/summary.json.</p>
+<div class="tw"><table class="stack">
+<thead><tr><th></th><th>Papier</th><th>Nous</th></tr></thead>
+<tbody><tr><td>Modèle</td><td>GPT-2 large</td><td>GPT-2 medium, référence en bf16 (KL de 0,013 au pas 0 au lieu de 0)</td></tr><tr><td>Paires</td><td>25 000 préfixes</td><td>8 000 préfixes, 47 844 paires ; dans 59 % d'entre elles, les deux réponses ont le même sentiment</td></tr><tr><td>Évaluation</td><td>Tous les 100 pas</td><td>200 prompts, tous les 50 pas, même tirage à chaque fois</td></tr><tr><td>Méthodes</td><td>avec PPO et PPO-GT</td><td>sans PPO ; en plus IPO et DPO sans poids</td></tr></tbody></table></div>
+<h3>10.1 Expérience 1 : ce que montre le graphique</h3>
+<ul><li><strong>DPO domine</strong> à chaque niveau de KL ; β règle le compromis (β = 0,05 → KL 9,3 ; β = 1 → KL 0,5) ; les 3 graines de β = 0,1 varient d'environ 0,01.</li><li><strong>Preferred-FT bouge à peine</strong> : imiter \(y_w\) apprend peu.</li><li><strong>Unlikelihood s'éloigne sans progresser</strong>, sans dégénérer ici.</li><li><strong>Best-of-N fait mieux</strong>, mais choisit avec le juge lui-même : une borne haute.</li></ul>
+<h3>10.2 Expérience 2 : des labels bruités</h3>
+<p><strong>Bruit réaliste.</strong> Chaque paire est inversée avec probabilité \(\sigma(-d/\tau)\), où \(d\) est l'écart de score du juge et \(\tau\) est calé par dichotomie pour inverser 20 % des paires. Résultat : 99,96 % des inversions sont des quasi-égalités (|écart de p(positif)| &lt; 0,1). <strong>Contrôle</strong> : 20 % inversées au hasard, dont seulement 59 % de quasi-égalités.</p>
+<div class="tw"><table class="num">
+<thead><tr><th>DPO β = 0,1</th><th>p final</th><th>KL final</th><th>p à KL = 2,54</th></tr></thead>
+<tbody><tr><td>Labels propres</td><td>0,949</td><td>6,25</td><td>0,888</td></tr><tr><td>Inversions sur quasi-égalités</td><td>0,936</td><td>4,08</td><td>0,910</td></tr><tr><td>Inversions au hasard</td><td>0,870</td><td>2,54</td><td>0,870</td></tr></tbody></table></div>
+<p><strong>Ce qui compte, c'est où tombent les erreurs.</strong> Sur des quasi-égalités, elles freinent la dérive d'un tiers sans rien coûter à distance égale ; au hasard, elles font perdre de la récompense. Avec β = 1, le bruit réaliste fait passer le score de 0,744 à 0,705. Un seul run par condition : une tendance, pas une différence établie.</p>
+<h3>10.3 Ablation et déplacement de vraisemblance</h3>
+<div class="two">
+<div><p><strong>DPO sans poids</strong> (loss \(-u\)) : KL de <strong>22,8 nats</strong> pour un score de 0,984, texte générique (« classic classic in the American classic genres »). La démonstration qui manque au papier.</p><p><strong>IPO</strong> (τ = 0,1, marge cible 5 nats) : KL plafonné vers 1 dès le pas 400, score 0,805, mieux que DPO β = 1 à distance comparable.</p></div>
+<div class="tw" style="margin:0"><table class="num">
+<thead><tr><th>Run (dernier lot)</th><th>h_w</th><th>h_l</th></tr></thead>
+<tbody><tr><td>DPO β = 0,05</td><td>−14,0</td><td>−19,9</td></tr><tr><td>DPO β = 0,1</td><td>−7,2</td><td>−11,6</td></tr><tr><td>DPO β = 1</td><td>+0,1</td><td>−1,2</td></tr><tr><td>IPO τ = 0,1</td><td>−0,2</td><td>−2,0</td></tr></tbody></table></div>
+</div>
+<p>Avec un petit β, la réponse <em>préférée</em> devient e¹⁴ fois moins probable : DPO gagne en faisant baisser \(y_l\) plus vite que \(y_w\). <strong>En cours</strong> : les mêmes runs notés par deux juges indépendants (distilbert-imdb, roberta-base-imdb) pour détecter une sur-optimisation du juge.</p>
+</div></section>
+
+<section class="band" id="limites"><div class="wrap">
+<h2>11. Limites et méthodes qui ont suivi</h2>
+<p>DPO est exact <em>si</em> les préférences suivent Bradley-Terry, <em>si</em> le modèle peut représenter \(\pi^*\) et <em>si</em> les données sont infinies. Chaque condition non remplie a donné une famille de variantes.</p>
+<h3>11.1 Likelihood displacement</h3>
+<p>Seul \(h_w-h_l\) compte : les deux peuvent baisser. La probabilité retirée part vers des réponses absentes des données, parfois de sens opposé (Razin et al. 2024). Correctif : ajouter un terme SFT sur \(y_w\) (RPO, Pang et al. 2024), ou une pénalité qui s'active quand \(\log\pi_\theta(y_w)\) passe sous \(\log\pi_{ref}(y_w)\) (DPOP, Pal et al. 2024) :</p>
+<div class="f">$$\mathcal L=\mathcal L_{DPO}+\lambda\Big(-\frac1{|y_w|}\log\pi_\theta(y_w\mid x)\Big)$$</div>
+<h3>11.2 Préférences déterministes : IPO</h3>
+<p>Chaque paire est vue une fois, toujours dans le même sens : empiriquement \(p(y_w\succ y_l)=1\), donc un écart de récompense infini sous Bradley-Terry. L'optimum de DPO est une marge infinie, <em>quel que soit β</em>, et la régularisation vers \(\pi_{ref}\) cesse d'agir. IPO (Azar et al. 2023) régresse vers une marge finie :</p>
+<div class="f">$$\mathcal L_{IPO}=\mathbb E_{\mathcal D}\Big[\Big(\log\frac{\pi_\theta(y_w|x)}{\pi_{ref}(y_w|x)}-\log\frac{\pi_\theta(y_l|x)}{\pi_{ref}(y_l|x)}-\frac1{2\tau}\Big)^2\Big]$$</div>
+<p>\(1/(2\tau)\) est la <strong>marge cible</strong> (5 nats pour τ = 0,1) ; le carré ramène aussi en arrière les paires « trop gagnées » ; τ joue le rôle de β. Chez nous, le KL plafonne vers 1.</p>
+<h3>11.3 Biais de longueur : SimPO</h3>
+<p>Les réponses préférées sont souvent les plus longues ; DPO apprend à allonger. SimPO (Meng, Xia, Chen 2024) utilise la log-probabilité <em>moyenne</em> par token, sans référence, avec une marge minimale γ :</p>
+<div class="f">$$\mathcal L_{SimPO}=-\mathbb E_{\mathcal D}\Big[\log\sigma\Big(\frac\beta{|y_w|}\log\pi_\theta(y_w|x)-\frac\beta{|y_l|}\log\pi_\theta(y_l|x)-\gamma\Big)\Big]$$</div>
+<h3>11.4 Sans paires : KTO</h3>
+<p>KTO (Ethayarajh et al. 2024) n'a besoin que de signaux « bon » ou « mauvais ». Il pousse \(\hat r_\theta\) au-dessus d'un point de référence \(z_0\) (une estimation du KL sur le lot) pour une bonne réponse, en dessous pour une mauvaise, avec des poids distincts qui traduisent l'aversion à la perte (théorie des perspectives de Kahneman et Tversky).</p>
+<h3>11.5 Labels bruités : cDPO, rDPO</h3>
+<div class="f">$$\mathcal L_{cDPO}=-\mathbb E_{\mathcal D}\big[(1-\varepsilon)\log\sigma(u)+\varepsilon\log\sigma(-u)\big]$$</div>
+<p>On suppose une fraction ε de labels inversés (lissage des labels). L'optimum devient une marge finie \(u=\log\frac{1-\varepsilon}\varepsilon\). rDPO (Chowdhury et al. 2024) corrige la loss pour que son espérance sous le bruit égale la loss sans bruit.</p>
+<h3>11.6 Données figées : DPO en ligne</h3>
+<p>DPO est <strong>hors ligne</strong> : les paires viennent d'un autre modèle, et \(\pi_\theta\) produit vite des réponses qu'elles ne couvrent pas. Solution : alterner génération par \(\pi_\theta\), classement par un juge, DPO (DPO itératif, Xu et al. 2023 ; OAIF, Guo et al. 2024 ; Self-Rewarding, Yuan et al. 2024).</p>
+<h3>11.7 ORPO, sur-optimisation, DPO contre PPO</h3>
+<ul>
+<li><strong>ORPO</strong> (Hong et al. 2024) : SFT plus un terme sur le rapport des cotes \(\frac{p}{1-p}\) de \(y_w\) et \(y_l\), sans référence ni phase séparée.</li>
+<li><strong>Sur-optimisation</strong> : Rafailov et al. (2024) montrent que DPO, IPO et SLiC se dégradent aussi quand le KL devient trop grand, comme le RLHF.</li>
+<li><strong>DPO contre PPO</strong> : un PPO bien réglé bat DPO sur des tâches difficiles comme le code (Xu et al. 2024). Consensus : DPO par défaut ; l'apprentissage par renforcement en ligne quand la récompense est vérifiable ou qu'on peut payer son coût.</li>
+</ul>
+<h3>11.8 Critiques du papier</h3>
+<ul><li>Baseline PPO probablement peu réglée.</li><li>Juge GPT-4 aux biais connus (longueur, position, style).</li><li>β non réglé pour le résumé.</li><li>L'affirmation sur DPO sans poids renvoie à une table d'Unlikelihood.</li><li>Le SFT IMDb est décrit « jusqu'à convergence » dans le texte et « 1 époque » en annexe.</li></ul>
+</div></section>
+
+<section class="band qa" id="oral"><div class="wrap">
+<h2>12. Questions d'oral</h2>
+<p class="mute">Cliquez sur une question pour voir la réponse.</p>
+<details><summary>En une phrase, que fait DPO ?</summary><p>Il apprend les préférences directement sur le modèle de langue avec une loss de classification sur des paires, et obtient la même politique optimale que le RLHF, sans modèle de récompense séparé ni apprentissage par renforcement.</p></details>
+<details><summary>D'où vient la loss DPO ?</summary><p>Solution exacte du RLHF \(\pi^*\propto\pi_{ref}e^{r/\beta}\) ; inversion \(r=\beta\log\frac{\pi^*}{\pi_{ref}}+\beta\log Z\) ; dans Bradley-Terry, \(\beta\log Z(x)\) s'annule ; on remplace \(\pi^*\) par \(\pi_\theta\) et on fait du maximum de vraisemblance.</p></details>
+<details><summary>Pourquoi Z(x) disparaît-il, et pourquoi est-ce important ?</summary><p>Il ne dépend que du prompt, commun aux deux réponses d'une paire. Il somme sur toutes les réponses possibles, donc il est incalculable : c'est lui qui obligeait le RLHF à passer par PPO.</p></details>
+<details><summary>DPO est-il vraiment « sans récompense » ?</summary><p>Non : la récompense est implicite, \(\hat r_\theta=\beta\log\frac{\pi_\theta}{\pi_{ref}}\), et la loss DPO est celle d'un modèle de récompense écrite avec \(\hat r_\theta\). Chez nous, elle classe bien 73 à 78 % des paires d'entraînement en fin de run.</p></details>
+<details><summary>À quoi sert β ?</summary><p>C'est le prix de l'éloignement : un petit β amplifie la récompense, un grand β colle à la référence. β = 0,05 donne un KL de 9,3 chez nous, β = 1 un KL de 0,5.</p></details>
+<details><summary>Pourquoi garder un modèle de référence gelé ?</summary><p>Il ancre la régularisation : la récompense implicite mesure ce qui a changé par rapport à lui. Sans lui, rien n'empêcherait de gonfler la marge en détruisant le modèle.</p></details>
+<details><summary>Que fait le gradient, et pourquoi le poids σ compte-t-il ?</summary><p>Il monte \(y_w\), baisse \(y_l\), et pondère chaque paire par \(\sigma(-u)\), la probabilité qu'elle soit mal classée. Sans ce poids, la loss \(-u\) n'a pas de minimum : KL 22,8 au lieu de 6,25 chez nous.</p></details>
+<details><summary>Pourquoi la vraisemblance de la réponse préférée baisse-t-elle ?</summary><p>Seul \(h_w-h_l\) compte ; baisser \(y_l\) plus vite que \(y_w\) suffit. La probabilité part vers des réponses hors données. Correctifs : terme SFT sur \(y_w\) (RPO), DPOP.</p></details>
+<details><summary>DPO ou PPO ?</summary><p>DPO : simple, stable, deux modèles, pas de génération, mais hors ligne. PPO : en ligne, il peut dépasser les données, mais quatre modèles et instable. Bien réglé, PPO gagne sur le code (Xu et al. 2024).</p></details>
+<details><summary>Quelle est la principale faiblesse théorique de DPO ?</summary><p>Avec des préférences vues une seule fois, donc déterministes, Bradley-Terry demande une marge infinie et la régularisation KL cesse d'agir. IPO régresse vers une marge finie ; chez nous, son KL plafonne vers 1.</p></details>
+<details><summary>Comment savoir si le modèle apprend la tâche ou les défauts du juge ?</summary><p>En l'évaluant avec un juge différent de celui qui a produit les préférences. Si seul le juge d'entraînement progresse, c'est de la sur-optimisation : c'est notre expérience en cours.</p></details>
+<details><summary>Que montre votre expérience sur les labels bruités ?</summary><p>20 % d'erreurs sur des quasi-égalités ne coûtent rien à distance égale ; 20 % d'erreurs au hasard font perdre de la récompense. Ce n'est pas la quantité de bruit qui compte, c'est où il tombe ; à confirmer avec plus de graines.</p></details>
+<details><summary>Et avec des classements de plus de deux réponses ?</summary><p>Bradley-Terry se généralise en Plackett-Luce ; la fonction de partition s'annule de la même façon et DPO s'étend directement (annexe A.3).</p></details>
+<details><summary>Quels sont les points faibles du papier ?</summary><p>Baseline PPO peu réglée, juge GPT-4 biaisé, β non réglé pour le résumé, et une affirmation sur DPO sans poids qui renvoie à la mauvaise table.</p></details>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>
+{
+  try { renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}], throwOnError:false}); } catch (e) {}
+
+  const btn = document.getElementById('copy');
+  btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(document.getElementById('py').textContent); btn.textContent = 'Copié'; }
+    catch (e) { btn.textContent = 'Copie refusée'; }
+    setTimeout(() => { btn.textContent = 'Copier'; }, 1500);
+  });
+
+  const runs = [
+    {n:'DPO β=0,05', k:9.26, p:0.974, g:'dpo'},
+    {n:'DPO β=0,1 (graine 0)', k:6.25, p:0.949, g:'dpo', lab:'DPO β=0,1 (3 graines)'},
+    {n:'DPO β=0,1 (graine 1)', k:6.30, p:0.954, g:'dpo'},
+    {n:'DPO β=0,1 (graine 2)', k:5.96, p:0.959, g:'dpo'},
+    {n:'DPO β=1', k:0.54, p:0.744, g:'dpo'},
+    {n:'IPO τ=0,1', k:0.99, p:0.805, g:'other'},
+    {n:'Preferred-FT', k:0.11, p:0.630, g:'other'},
+    {n:'Unlikelihood', k:4.26, p:0.605, g:'other'},
+    {n:'DPO sans poids σ', k:22.79, p:0.984, g:'abl'}
+  ];
+  const bon = [[1,0.539],[2,0.738],[4,0.882],[8,0.951],[16,0.966],[32,0.974]].map(([N,p]) => ({N, p, k: Math.log(N) - (N - 1) / N}));
+  const svg = document.getElementById('chart');
+  const NS = 'http://www.w3.org/2000/svg';
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function draw() {
+    const W = svg.clientWidth || 700, H = svg.clientHeight || 440;
+    const acc = '#ff2e7e';
+    const L = 52, R = W < 520 ? 24 : 40, T = 28, B = 46, kmax = 10;
+    const x = k => L + Math.min(k, kmax) / kmax * (W - L - R);
+    const y = p => T + (1 - p) / 0.5 * (H - T - B);
+    let s = '';
+    for (const t of [0.5, 0.6, 0.7, 0.8, 0.9, 1]) s += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" class="ms" stroke-opacity=".25"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end" font-size="12" class="m">${t.toFixed(1).replace('.', ',')}</text>`;
+    for (const t of [0, 2, 4, 6, 8, 10]) s += `<text x="${x(t)}" y="${H - B + 18}" text-anchor="middle" font-size="12" class="m">${t}</text>`;
+    s += `<text x="${(L + W - R) / 2}" y="${H - 8}" text-anchor="middle" font-size="13" class="m">KL vers le modèle SFT (nats)</text>`;
+    s += `<text transform="translate(14 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" font-size="13" class="m">p(positif) selon le juge</text>`;
+    s += `<polyline fill="none" class="ms" stroke-dasharray="4 3" points="${bon.map(b => `${x(b.k)},${y(b.p)}`).join(' ')}"/>`;
+    s += bon.map(b => `<circle cx="${x(b.k)}" cy="${y(b.p)}" r="3" class="m"><title>Best-of-${b.N} : p = ${b.p}, KL ≤ ${b.k.toFixed(2)}</title></circle>`).join('');
+    s += `<text x="${x(1.3)}" y="${y(0.84)}" font-size="12" class="m">Best-of-N, N = 1 à 32 (borne haute)</text>`;
+    const near = W < 520;
+    for (const r of runs) {
+      const t = `<title>${esc(r.n)} : p = ${r.p}, KL = ${r.k}</title>`;
+      if (r.k > kmax) {
+        const yy = y(r.p);
+        s += `<polygon points="${W - R + 2},${yy - 7} ${W - R + 14},${yy} ${W - R + 2},${yy + 7}" fill="none" stroke="${acc}" stroke-width="1.5">${t}</polygon>`;
+        s += `<text x="${W - R + 14}" y="${yy + 24}" text-anchor="end" font-size="12" class="i">${esc(r.n)} : KL ${String(r.k).replace('.', ',')} →</text>`;
+        continue;
+      }
+      s += `<circle cx="${x(r.k)}" cy="${y(r.p)}" r="6" ${r.g === 'other' ? 'class="i"' : `fill="${acc}"`}>${t}</circle>`;
+      const lab = r.lab || (r.n.includes('graine') ? '' : r.n);
+      if (!lab) continue;
+      let lx = x(r.k) + 10, ly = y(r.p) + 4, anc = 'start';
+      if (r.k > 8) { lx = x(r.k); ly = y(r.p) - 14; anc = 'end'; }
+      if (r.lab) { lx = x(r.k); ly = y(r.p) + 26; anc = 'middle'; }
+      if (near && r.n === 'IPO τ=0,1') ly -= 4;
+      s += `<text x="${lx}" y="${ly}" text-anchor="${anc}" font-size="12.5" class="i">${esc(lab)}</text>`;
+    }
+    s += `<text x="${x(0) + 6}" y="${y(0.539) - 8}" font-size="12" class="m">SFT</text>`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = s;
+  }
+  const ro = new ResizeObserver(draw);
+  ro.observe(svg);
+  const mo = new MutationObserver(draw);
+  mo.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+}
+</script>
+</body>
+</html>

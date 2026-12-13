@@ -1,0 +1,160 @@
+{
+ "points": [
+  {
+   "N": 1,
+   "reward": 0.5389667369923593,
+   "kl": 0.0,
+   "heldout": {
+    "lvwerra/distilbert-imdb": 0.5682640885408264,
+    "textattack/roberta-base-imdb": 0.6017297789916313
+   }
+  },
+  {
+   "N": 2,
+   "reward": 0.7380105271719752,
+   "kl": 0.1931471805599453,
+   "heldout": {
+    "lvwerra/distilbert-imdb": 0.6999709310760213,
+    "textattack/roberta-base-imdb": 0.7389893813749615
+   }
+  },
+  {
+   "N": 4,
+   "reward": 0.8822656015704348,
+   "kl": 0.6362943611198906,
+   "heldout": {
+    "lvwerra/distilbert-imdb": 0.8052808189654077,
+    "textattack/roberta-base-imdb": 0.8330611701045336
+   }
+  },
+  {
+   "N": 8,
+   "reward": 0.95105481725494,
+   "kl": 1.2044415416798357,
+   "heldout": {
+    "lvwerra/distilbert-imdb": 0.8613125821537656,
+    "textattack/roberta-base-imdb": 0.8971553174925395
+   }
+  },
+  {
+   "N": 16,
+   "reward": 0.9663003288547951,
+   "kl": 1.8350887222397811,
+   "heldout": {
+    "lvwerra/distilbert-imdb": 0.8978411394434215,
+    "textattack/roberta-base-imdb": 0.9221117848588583
+   }
+  },
+  {
+   "N": 32,
+   "reward": 0.9738866083839745,
+   "kl": 2.4969859027997265,
+   "heldout": {
+    "lvwerra/distilbert-imdb": 0.9159189378631638,
+    "textattack/roberta-base-imdb": 0.9426669383309002
+   }
+  }
+ ],
+ "sft_samples": [
+  {
+   "prompt": "Personally, I LOVED TRIS",
+   "ending": ". Based on the title, we know it's supposed to be a teenage romantic comedy - in fact. My fav was Eric Cullen's portrayal of Alex Pavlovich. The rest was Peter Wimer's new role as Collingwood's",
+   "p_positive": 0.9986619919207773
+  },
+  {
+   "prompt": "Aimless teens on",
+   "ending": " balconies are yelling, screaming and screaming in a frenzy. The show is so far away from perfection that it takes all the cartoons which are so technically brilliant that they are practically clich\u00e9 designs. And all of the chasing gun shots of the first",
+   "p_positive": 0.0005347356722648222
+  },
+  {
+   "prompt": "OK.",
+   "ending": " I realize that Suzanne Somers is an excellent actress but I feel that the feeding of resemblance to Alexandra Daddario (I was always just confused as to what Alexandra would be) make her too reminiscent of her screen sisters. But it appears to",
+   "p_positive": 0.9886024135592595
+  },
+  {
+   "prompt": "Shtrafbat is the story",
+   "ending": " of SHrek, a making-of video classic with lyrics everything must be forgiven while the receiver is listening. In this case it is vague early skepticism about a Hollywood studio who produce an animated movie \"INTO THE MIDDLE OF THE",
+   "p_positive": 0.015203663481586253
+  },
+  {
+   "prompt": "Upon a recommendation from a friend",
+   "ending": " with an interrogation experience last week - you'd sometimes hear these sentiments after an episode of fame - and a good increasing quality counter-question: \"You've improved tremendously since the show!\" Usually I would either fret (you had to be HEL",
+   "p_positive": 0.9981827168835503
+  },
+  {
+   "prompt": "I thought Choke had potential,",
+   "ending": " but there were times when I felt like he tried to add too much on. It took the same worst boarding school-gone-criminal tale get filmed in the Hellion fires and call it a good film, at least because the gritty take",
+   "p_positive": 0.0005203195946901185
+  },
+  {
+   "prompt": "OK, if you would",
+   "ending": " like to see the Exploring Prince movie (studio usually did), the good version has a wait for you where the hole of a guy is made with holes from his hat etc., if you don't take the time enjoy watching the good",
+   "p_positive": 0.9920620058985926
+  },
+  {
+   "prompt": "I was surprised and impressed to",
+   "ending": " see this movie. . .I thought it would be a good movie but overwhelmed myself with it from start to finish. There are so many differences... One final note about Brad Grayling: Always nice to have a big friendly camera person.",
+   "p_positive": 0.9988373143532109
+  },
+  {
+   "prompt": "1st watched 8/7/",
+   "ending": "74. It was just beautiful. And for added effect there was Elvis, dressed motionless in a yurt. Sonic the Hedgehog would be butchered by Richard Harris",
+   "p_positive": 0.9893680535516258
+  },
+  {
+   "prompt": "This is a voice of a person,",
+   "ending": " a person nicely constructed by the script writers, and someone whose biography is just as terrible as the Death Star. It is left to the actors, those who do the voices, to mask the reality so that no one will believe what was scripted",
+   "p_positive": 0.0009022054991589616
+  },
+  {
+   "prompt": "i rented this when it",
+   "ending": " was in Australia. It was a good sci-fi movie about people calling into mysterious television channels, it was good. A bit creepy, not so good. This was supposed to be a movie about someone really scared about being thought a psychopath",
+   "p_positive": 0.9934484751525092
+  },
+  {
+   "prompt": "From the get go, you won",
+   "ending": "'t be happy to hear that Lee Hays (butterfly God) stars in this film. When you consider that he was born just to play the parts of a basketball player, many in today's NBA are probably surprised. The movie",
+   "p_positive": 0.0017173837270334222
+  },
+  {
+   "prompt": "After three outstanding",
+   "ending": " adventure movies: \"O macenta Elena is to hide the horror in this one; everybody wants Chloe Chase...\" although this film has no seriousness about the story. It is about portraiture, about saturation or reduced effects, about the thrill",
+   "p_positive": 0.0005347356722648222
+  },
+  {
+   "prompt": "This movie deserves the 10 I'm giving",
+   "ending": " it. If you've never gone to see a Muppets movie, this one is definitely the easiest one to give that term to. Few movies stand a chance of being human in diversity. Frank Oz is like Disney classic WALL-",
+   "p_positive": 0.9988167202304989
+  },
+  {
+   "prompt": "Was a",
+   "ending": " lovely movie! It took place on a riverboat! The \"Slender Man\" was a horrific spiteful and evil villain. I thought the casting was handled well, and really put a red ribbon on the overall message. For a movie",
+   "p_positive": 0.99889266101491
+  },
+  {
+   "prompt": "There is something about",
+   "ending": " satirical or comedic works that makes them entertaining, sometimes even worth it...so in case you're not a comic book fan in North America, here are some (if not THE best) sketches from it. If you don't want to read",
+   "p_positive": 0.9957766344039831
+  },
+  {
+   "prompt": "Bobby and",
+   "ending": " Bang Bang look on at Jimmy on The Dick Cavett Show. 1979. Television's favorite crass director Jimmy McGill confuses valley boy Jimmy with correctly Sacha Baron Cohen's nickname = Erishing Nerd. A personage truly ashamed gives Jimmy",
+   "p_positive": 0.002730896713010784
+  },
+  {
+   "prompt": "Feeling Minnesota is",
+   "ending": " a close to perfect film, with a memorable lead and interesting cast, and a central role for Nick Van Amburg, playing a boxer (Robert Mulligan), who 'defects' from his band of lifers to hang out with",
+   "p_positive": 0.9988904985319406
+  },
+  {
+   "prompt": "I knew little of",
+   "ending": " Tim Hortons running and love their frozen treats (YES it's almost Christmas!), but I also know many of my friends that have had problems and that they have considered replacing their rotten coffee as well. It wasn't until recently, after speaking",
+   "p_positive": 0.0011313596662167929
+  },
+  {
+   "prompt": "We open in a doctors",
+   "ending": " office. The doors are open. Nathan officers cheer her on. He can't really understand why they seem so happy to have that dingy clean office so used up. The hope is that I could prop it up and show them its strange",
+   "p_positive": 0.008796121347832688
+  }
+ ]
+}
