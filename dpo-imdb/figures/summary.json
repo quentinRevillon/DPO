@@ -1,0 +1,98 @@
+{
+ "model": "gpt2-medium",
+ "kl_ref": 3.0,
+ "runs": {
+  "gpt2-medium_dpo_b0.05_s0": {
+   "final_reward": 0.9738138978653899,
+   "final_kl": 9.257757186889648,
+   "reward_at_kl_ref": 0.8950500166022005,
+   "steps": 747
+  },
+  "gpt2-medium_dpo_b0.1_noisy_s0": {
+   "final_reward": 0.935636361404471,
+   "final_kl": 4.0792083740234375,
+   "reward_at_kl_ref": 0.8915190072393874,
+   "steps": 747
+  },
+  "gpt2-medium_dpo_b0.1_s0": {
+   "final_reward": 0.9489672363160929,
+   "final_kl": 6.248254299163818,
+   "reward_at_kl_ref": 0.902724205190659,
+   "steps": 747
+  },
+  "gpt2-medium_dpo_b0.1_s1": {
+   "final_reward": 0.9538359791949514,
+   "final_kl": 6.300350189208984,
+   "reward_at_kl_ref": 0.9068146206953038,
+   "steps": 747
+  },
+  "gpt2-medium_dpo_b0.1_s2": {
+   "final_reward": 0.9588628414408891,
+   "final_kl": 5.963475227355957,
+   "reward_at_kl_ref": 0.9200376113733503,
+   "steps": 747
+  },
+  "gpt2-medium_dpo_b1.0_noisy_s0": {
+   "final_reward": 0.7051941709443627,
+   "final_kl": 0.40340346097946167,
+   "reward_at_kl_ref": null,
+   "steps": 747
+  },
+  "gpt2-medium_dpo_b1.0_s0": {
+   "final_reward": 0.7435511047869039,
+   "final_kl": 0.5357551574707031,
+   "reward_at_kl_ref": null,
+   "steps": 747
+  },
+  "gpt2-medium_dpo_unweighted_b0.1_s0": {
+   "final_reward": 0.9837971763345069,
+   "final_kl": 22.789569854736328,
+   "reward_at_kl_ref": 0.9065679093304245,
+   "steps": 747
+  },
+  "gpt2-medium_preferred_ft_b0.1_s0": {
+   "final_reward": 0.62968550301902,
+   "final_kl": 0.11131040751934052,
+   "reward_at_kl_ref": null,
+   "steps": 747
+  },
+  "gpt2-medium_unlikelihood_b0.1_s0": {
+   "final_reward": 0.6046565415353878,
+   "final_kl": 4.260012626647949,
+   "reward_at_kl_ref": 0.6106377947822037,
+   "steps": 747
+  }
+ },
+ "best_of_n": [
+  {
+   "N": 1,
+   "reward": 0.5389667369923593,
+   "kl": 0.0
+  },
+  {
+   "N": 2,
+   "reward": 0.7380105271719752,
+   "kl": 0.1931471805599453
+  },
+  {
+   "N": 4,
+   "reward": 0.8822656015704348,
+   "kl": 0.6362943611198906
+  },
+  {
+   "N": 8,
+   "reward": 0.95105481725494,
+   "kl": 1.2044415416798357
+  },
+  {
+   "N": 16,
+   "reward": 0.9663003288547951,
+   "kl": 1.8350887222397811
+  },
+  {
+   "N": 32,
+   "reward": 0.9738866083839745,
+   "kl": 2.4969859027997265
+  }
+ ]
+}

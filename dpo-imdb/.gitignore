@@ -1,0 +1,8 @@
+__pycache__/
+data/
+out/*
+!out/bon_gpt2-medium.json
+!out/bon_gpt2-large.json
+runs/*/model/
+juliet_results/
+*.log
