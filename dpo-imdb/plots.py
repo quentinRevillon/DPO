@@ -19,9 +19,9 @@ ROOT = Path(__file__).resolve().parent
 FIG = ROOT / "figures"
 
 
-def load_runs(model: str) -> dict:
+def load_runs(model: str, runs_dir: str = "runs") -> dict:
     runs = {}
-    for d in sorted((ROOT / "runs").glob("*")):
+    for d in sorted((ROOT / runs_dir).glob("*")):
         cfg_f, log_f = d / "config.json", d / "log.jsonl"
         if not (cfg_f.exists() and log_f.exists()):
             continue
@@ -194,6 +194,46 @@ def main():
     fig.tight_layout()
     fig.savefig(FIG / "displacement.png", dpi=200)
     plt.close(fig)
+
+    # ---------------- over-optimisation: training judge vs held-out judges
+    oo = load_runs(a.model, "runs_overopt")
+    bon_h_f = ROOT / "out" / f"bon_{a.model}_heldout.json"
+    bon_h = json.loads(bon_h_f.read_text())["points"] if bon_h_f.exists() else None
+    if oo or bon_h:
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.2))
+        summary["overopt"] = {}
+
+        def ho_mean(rec):
+            return float(np.mean(list(rec["heldout"].values())))
+
+        curves = [(style(r["cfg"]), [e for e in r["eval"] if "heldout" in e], name) for name, r in sorted(oo.items())]
+        if bon_h:
+            curves.append((("Best-of-N", "green"), bon_h, "best_of_n"))
+        for (lab, col), ev, name in curves:
+            if not ev:
+                continue
+            kl = [e["kl"] for e in ev]
+            tr = [e["reward"] for e in ev]
+            ho = [ho_mean(e) for e in ev]
+            ax1.plot(kl, tr, "-o", ms=3, color=col, label=f"{lab}: training judge")
+            ax1.plot(kl, ho, "--", color=col, alpha=0.8, label=f"{lab}: held-out judges")
+            ax2.plot(kl, [t - h for t, h in zip(tr, ho)], "-o", ms=3, color=col, label=lab)
+            summary["overopt"][name] = dict(final_kl=kl[-1], train_judge=tr[-1], heldout=ev[-1]["heldout"])
+        ax1.set_xlabel("KL (nats)")
+        ax1.set_ylabel("mean p(positive)")
+        ax1.set_title("(a) score by the training judge (solid) and held-out judges (dashed)")
+        ax2.axhline(0, color="k", lw=0.5)
+        ax2.set_xlabel("KL (nats)")
+        ax2.set_ylabel("training judge − held-out judges")
+        ax2.set_title("(b) gap: what only the training judge sees")
+        ax1.legend(fontsize=6, ncol=2)
+        ax2.legend(fontsize=7)
+        for ax in (ax1, ax2):
+            ax.grid(alpha=0.3)
+        fig.suptitle("Reward over-optimisation: is the policy learning sentiment or the judge's quirks?")
+        fig.tight_layout()
+        fig.savefig(FIG / "overopt.png", dpi=200)
+        plt.close(fig)
 
     (FIG / "summary.json").write_text(json.dumps(summary, indent=1))
     print(json.dumps(summary, indent=1))

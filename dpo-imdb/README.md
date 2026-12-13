@@ -11,6 +11,7 @@ Reimplementation from scratch of the IMDb experiment of *Direct Preference Optim
 | `plots.py` | Figures and `figures/summary.json` from `runs/*/log.jsonl` |
 | `run_night.sh` | Laptop run (RTX 4060 8 GB, GPT-2 medium): SFT, pairs, Best-of-N, Exp. 1 and 2 |
 | `run_extra.sh` | Extra laptop runs: IPO and the random-flip control of Exp. 2 |
+| `run_overopt.sh` | Over-optimisation: runs re-scored by two held-out judges (`runs_overopt/`, `figures/overopt.png`) |
 | `juliet/` | SLURM scripts for the Juliet cluster (GPT-2 large, as in the paper) |
 | `runs/*/` | `config.json` and `log.jsonl` of each run (evaluations and training stats) |
 | `figures/` | Plots and summary numbers |

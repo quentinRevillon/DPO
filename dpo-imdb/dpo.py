@@ -38,6 +38,9 @@ DATA = ROOT / "data"
 OUT = ROOT / "out"
 RUNS = ROOT / "runs"
 JUDGE = "siebert/sentiment-roberta-large-english"  # same judge as the paper (App. C.1)
+# Held-out judges: never used to build the pairs, only to evaluate. If the training judge's score keeps rising
+# while theirs stalls, the policy is exploiting the training judge (reward over-optimisation, Gao et al. 2022).
+HELDOUT_JUDGES = ["lvwerra/distilbert-imdb", "textattack/roberta-base-imdb"]
 
 
 # ----------------------------------------------------------------------------- utils
@@ -89,20 +92,22 @@ def read_data() -> dict:
 class Judge:
     """Sentiment classifier. score = logit(POSITIVE) - logit(NEGATIVE); p(positive) = sigmoid(score)."""
 
-    def __init__(self, batch_size: int = 128):
+    def __init__(self, name: str = JUDGE, batch_size: int = 128, dev=None):
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
-        self.tok = AutoTokenizer.from_pretrained(JUDGE)
-        dtype = torch.float16 if torch.cuda.is_available() else torch.float32
-        self.model = AutoModelForSequenceClassification.from_pretrained(JUDGE, torch_dtype=dtype).to(device()).eval()
+        self.name, self.dev = name, dev or device()
+        self.tok = AutoTokenizer.from_pretrained(name)
+        dtype = torch.float16 if self.dev.type == "cuda" else torch.float32
+        self.model = AutoModelForSequenceClassification.from_pretrained(name, torch_dtype=dtype).to(self.dev).eval()
         labels = {v.upper(): k for k, v in self.model.config.id2label.items()}
-        self.pos, self.neg = labels["POSITIVE"], labels["NEGATIVE"]
+        self.pos = labels.get("POSITIVE", labels.get("POS", 1))  # LABEL_0 / LABEL_1 models: 1 = positive
+        self.neg = labels.get("NEGATIVE", labels.get("NEG", 0))
         self.bs = batch_size
 
     @torch.no_grad()
     def scores(self, texts: list) -> np.ndarray:
         out = []
         for batch in chunks(texts, self.bs):
-            enc = self.tok(batch, return_tensors="pt", padding=True, truncation=True, max_length=512).to(device())
+            enc = self.tok(batch, return_tensors="pt", padding=True, truncation=True, max_length=512).to(self.dev)
             logits = self.model(**enc).logits.float()
             out.append((logits[:, self.pos] - logits[:, self.neg]).cpu().numpy())
         return np.concatenate(out) if out else np.zeros(0)
@@ -178,7 +183,8 @@ def seq_logps(model, prompts: list, endings: list, batch_size: int) -> np.ndarra
 
 
 @torch.no_grad()
-def evaluate(policy, ref, tok, judge: Judge, prompts: list, max_new: int, batch_size: int, seed: int, n_samples: int = 0):
+def evaluate(policy, ref, tok, judge: Judge, prompts: list, max_new: int, batch_size: int, seed: int, n_samples: int = 0,
+             heldout: list = (), texts_out=None):
     """Reward = mean p(positive) of one sampled ending per test prompt.
     KL = sequence-level KL(policy || ref), Monte-Carlo estimate E_{y~policy}[log pi(y|x) - log ref(y|x)]."""
     rng_state = torch.get_rng_state(), torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None
@@ -193,6 +199,11 @@ def evaluate(policy, ref, tok, judge: Judge, prompts: list, max_new: int, batch_
         torch.cuda.set_rng_state_all(rng_state[1])
     res = dict(reward=float(p.mean()), kl=float((lp_pol - lp_ref).mean()),
                length=float(np.mean([len(e) for e in endings])))
+    if heldout:
+        res["heldout"] = {j.name: float(sigmoid(j.scores(texts)).mean()) for j in heldout}
+    if texts_out is not None:  # keep every evaluated text, so that any other judge can re-score them later
+        texts_out.write(json.dumps(dict(texts=texts, p=[round(float(x), 4) for x in p])) + "\n")
+        texts_out.flush()
     if n_samples:
         res["samples"] = [dict(prompt=tok.decode(prompts[i]), ending=tok.decode(endings[i], skip_special_tokens=True),
                                p_positive=float(p[i])) for i in range(min(n_samples, len(prompts)))]
@@ -353,16 +364,28 @@ def cmd_bon(a):
     judge = Judge()
     flat = [tok.decode(p + e, skip_special_tokens=True) for p, es in zip(prompts, endings) for e in es]
     p = sigmoid(judge.scores(flat)).reshape(len(prompts), a.n_max)
+    ho = {}
+    if a.heldout:  # held-out judges score the ending that the training judge picked
+        del judge
+        torch.cuda.empty_cache()
+        for name in HELDOUT_JUDGES:
+            ho[name] = sigmoid(Judge(name).scores(flat)).reshape(len(prompts), a.n_max)
     res = []
     N = 1
     while N <= a.n_max:
-        groups = p[:, :(a.n_max // N) * N].reshape(len(prompts), -1, N)  # disjoint groups of N, lower variance
-        res.append(dict(N=N, reward=float(groups.max(-1).mean()),
-                        kl=math.log(N) - (N - 1) / N))  # analytic KL bound of best-of-N
+        k = (a.n_max // N) * N
+        groups = p[:, :k].reshape(len(prompts), -1, N)  # disjoint groups of N, lower variance
+        r = dict(N=N, reward=float(groups.max(-1).mean()),
+                 kl=math.log(N) - (N - 1) / N)  # analytic KL bound of best-of-N
+        if ho:
+            pick = groups.argmax(-1)[..., None]
+            r["heldout"] = {name: float(np.take_along_axis(h[:, :k].reshape(len(prompts), -1, N), pick, -1).mean())
+                            for name, h in ho.items()}
+        res.append(r)
         N *= 2
     samples = [dict(prompt=tok.decode(prompts[i]), ending=tok.decode(endings[i][0], skip_special_tokens=True),
                     p_positive=float(p[i, 0])) for i in range(min(20, len(prompts)))]
-    with open(OUT / f"bon_{a.model}.json", "w") as f:
+    with open(OUT / f"bon_{a.model}{'_heldout' if a.heldout else ''}.json", "w") as f:
         json.dump(dict(points=res, sft_samples=samples), f, indent=1)
     log("best-of-N: " + ", ".join(f"N={r['N']}: {r['reward']:.3f}" for r in res))
 
@@ -401,6 +424,8 @@ def cmd_train(a):
     for q in ref.parameters():
         q.requires_grad_(False)
     judge = Judge()
+    # held-out judges sit on the CPU: the 8 GB laptop GPU has no room left during training
+    heldout = [Judge(nm, dev=torch.device("cpu")) for nm in HELDOUT_JUDGES] if a.heldout else []
     P = torch.load(OUT / f"pairs_{a.model}.pt", weights_only=False)
     chosen, rejected = list(P["chosen"]), list(P["rejected"])
     flips = None
@@ -420,11 +445,12 @@ def cmd_train(a):
     test = read_data()["test_prompts"][:a.n_eval]
 
     name = a.name or f"{a.model}_{a.method}_b{a.beta}{'_noisy' if a.noisy else ''}{'_noisyrand' if a.noisy_random else ''}_s{a.seed}"
-    run = RUNS / name
+    run = ROOT / a.runs_dir / name
     run.mkdir(parents=True, exist_ok=True)
     with open(run / "config.json", "w") as f:
         json.dump(dict({k: v for k, v in vars(a).items() if k != "fn"}, steps=steps, n_pairs=n), f, indent=1)
     logf = open(run / "log.jsonl", "w")
+    texts_f = open(run / "eval_texts.jsonl", "w", encoding="utf-8") if a.heldout else None
 
     def write(rec):
         logf.write(json.dumps(rec) + "\n")
@@ -437,7 +463,7 @@ def cmd_train(a):
     for step in range(steps + 1):
         if step % a.eval_every == 0 or step == steps:
             ev = evaluate(policy, ref, tok, judge, test, a.max_new, a.eval_batch, seed=1234,
-                          n_samples=20 if step == steps else 0)
+                          n_samples=20 if step == steps else 0, heldout=heldout, texts_out=texts_f)
             write(dict(type="eval", step=step, **ev))
             log(f"{name} step {step}/{steps} reward {ev['reward']:.3f} kl {ev['kl']:.2f} ({time.time() - t0:.0f}s)")
             if step == steps:
@@ -473,6 +499,8 @@ def cmd_train(a):
         if step % 10 == 0:
             write(dict(type="train", step=step, **stats))
     logf.close()
+    if texts_f:
+        texts_f.close()
     if a.save:
         policy.save_pretrained(run / "model")
     mem = torch.cuda.max_memory_allocated() / 2**30 if torch.cuda.is_available() else 0.0
@@ -518,6 +546,7 @@ def main():
         p.add_argument("--max_new", type=int, default=48, help="max tokens per ending")
         p.add_argument("--gen_batch", type=int, default=256, help="sequences per generation batch")
         p.add_argument("--n_eval", type=int, default=500, help="test prompts per evaluation")
+        p.add_argument("--heldout", action="store_true", help="also score with the held-out judges (over-optimisation)")
 
     p = sub.add_parser("download")
     p.add_argument("--models", nargs="+", default=["gpt2-large"])
@@ -568,6 +597,7 @@ def main():
         p.add_argument("--clip", type=float, default=10.0)
         p.add_argument("--max_pairs", type=int, default=0, help="0 = all pairs, one pass")
         p.add_argument("--name", default="")
+        p.add_argument("--runs_dir", default="runs", help="where the run folders go")
         p.add_argument("--save", action="store_true", help="save the final policy")
         p.add_argument("--ref_bf16", action="store_true", help="store the reference model in bf16 (laptop)")
         p.set_defaults(fn=fn)

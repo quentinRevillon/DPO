@@ -14,6 +14,12 @@
    "reward_at_kl_ref": 0.8915190072393874,
    "steps": 747
   },
+  "gpt2-medium_dpo_b0.1_noisyrand_s0": {
+   "final_reward": 0.6282290110562561,
+   "final_kl": 0.03367147594690323,
+   "reward_at_kl_ref": null,
+   "steps": 100
+  },
   "gpt2-medium_dpo_b0.1_s0": {
    "final_reward": 0.9489672363160929,
    "final_kl": 6.248254299163818,
@@ -48,6 +54,12 @@
    "final_reward": 0.9837971763345069,
    "final_kl": 22.789569854736328,
    "reward_at_kl_ref": 0.9065679093304245,
+   "steps": 747
+  },
+  "gpt2-medium_ipo_b0.1_s0": {
+   "final_reward": 0.8047411551218377,
+   "final_kl": 0.9890803694725037,
+   "reward_at_kl_ref": null,
    "steps": 747
   },
   "gpt2-medium_preferred_ft_b0.1_s0": {
