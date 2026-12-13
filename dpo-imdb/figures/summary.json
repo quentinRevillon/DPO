@@ -15,10 +15,10 @@
    "steps": 747
   },
   "gpt2-medium_dpo_b0.1_noisyrand_s0": {
-   "final_reward": 0.6282290110562561,
-   "final_kl": 0.03367147594690323,
+   "final_reward": 0.8701188258508188,
+   "final_kl": 2.542234420776367,
    "reward_at_kl_ref": null,
-   "steps": 100
+   "steps": 747
   },
   "gpt2-medium_dpo_b0.1_s0": {
    "final_reward": 0.9489672363160929,
