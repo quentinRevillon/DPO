@@ -106,5 +106,55 @@
    "reward": 0.9738866083839745,
    "kl": 2.4969859027997265
   }
- ]
+ ],
+ "overopt": {
+  "gpt2-medium_dpo_b0.05_s0": {
+   "final_kl": 9.257757186889648,
+   "train_judge": 0.9738138978653899,
+   "heldout": {
+    "lvwerra/distilbert-imdb": 0.9734471152996371,
+    "textattack/roberta-base-imdb": 0.9739211072375875
+   }
+  },
+  "gpt2-medium_dpo_b0.1_s0": {
+   "final_kl": 6.248254299163818,
+   "train_judge": 0.9489672363160929,
+   "heldout": {
+    "lvwerra/distilbert-imdb": 0.9744494154151241,
+    "textattack/roberta-base-imdb": 0.9547207255892742
+   }
+  },
+  "gpt2-medium_dpo_b1.0_s0": {
+   "final_kl": 0.5357551574707031,
+   "train_judge": 0.7435511047869039,
+   "heldout": {
+    "lvwerra/distilbert-imdb": 0.7457457500230091,
+    "textattack/roberta-base-imdb": 0.7646744668838026
+   }
+  },
+  "gpt2-medium_dpo_unweighted_b0.1_s0": {
+   "final_kl": 22.789569854736328,
+   "train_judge": 0.9837971763345069,
+   "heldout": {
+    "lvwerra/distilbert-imdb": 0.9917872893573718,
+    "textattack/roberta-base-imdb": 0.9976168292205224
+   }
+  },
+  "gpt2-medium_ipo_b0.1_s0": {
+   "final_kl": 0.9890803694725037,
+   "train_judge": 0.8047411551218377,
+   "heldout": {
+    "lvwerra/distilbert-imdb": 0.8040719663997429,
+    "textattack/roberta-base-imdb": 0.8099440607461703
+   }
+  },
+  "best_of_n": {
+   "final_kl": 2.4969859027997265,
+   "train_judge": 0.9738866083839745,
+   "heldout": {
+    "lvwerra/distilbert-imdb": 0.9159189378631638,
+    "textattack/roberta-base-imdb": 0.9426669383309002
+   }
+  }
+ }
 }
