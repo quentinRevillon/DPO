@@ -1,0 +1,335 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{pifont}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\graphicspath{{../figures/}}
+
+% Look: same layout as the draft deck main_sim (section headline, navy titles, plan slides)
+\usetheme{default}
+\usecolortheme{default}
+\definecolor{navy}{RGB}{20,20,140}
+\definecolor{keybg}{RGB}{232,232,250}
+\definecolor{good}{RGB}{0,128,0}
+\definecolor{bad}{RGB}{170,0,0}
+\setbeamercolor{structure}{fg=navy}
+\setbeamercolor{frametitle}{fg=navy}
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+\setbeamercolor{title}{fg=navy}
+\setbeamercolor{key}{bg=keybg,fg=black}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamercolor{section in head/foot}{fg=navy}
+\setbeamertemplate{headline}{%
+  \vskip3pt\insertsectionnavigationhorizontal{\paperwidth}{}{}\vskip2pt
+  {\color{black!15}\hrule height 0.4pt}}
+\setbeamertemplate{section in head/foot shaded}[default][30]
+\setbeamertemplate{footline}{\hfill\scriptsize\insertframenumber\hspace*{8pt}\vskip6pt}
+\newcommand{\keybox}[1]{\vfill\begin{beamercolorbox}[wd=0.92\textwidth,center,sep=7pt,rounded=false]{key}#1\end{beamercolorbox}\vspace{4pt}}
+\newcommand{\pref}{\pi_{\mathrm{ref}}}
+\newcommand{\cmark}{\ding{51}}
+
+% Team: replace with the names of the team members.
+\newcommand{\teamnames}{[Team names]}
+
+% plan of the talk; argument = current part (0 = none)
+\newcommand{\plan}[1]{%
+\begin{frame}{Plan of the talk}
+\vspace{6pt}
+\begin{enumerate}\setlength{\itemsep}{16pt}
+\item[\ifnum#1>1 \cmark\else\ifnum#1=1 $\blacktriangleright$\fi\fi] {\ifnum#1>1\color{gray}\fi\ifnum#1=1\color{navy}\fi\textbf{1. The paper}\quad what DPO changes, and why it works}
+\item[\ifnum#1>2 \cmark\else\ifnum#1=2 $\blacktriangleright$\fi\fi] {\ifnum#1>2\color{gray}\fi\ifnum#1=2\color{navy}\fi\textbf{2. Our IMDb study}\quad setup, the paper's experiment, our own studies}
+\item[\ifnum#1=3 $\blacktriangleright$\fi] {\ifnum#1=3\color{navy}\fi\textbf{3. Findings}\quad what we conclude about the paper}
+\end{enumerate}
+\end{frame}}
+
+\title{Direct Preference Optimization}
+\subtitle{Your Language Model is Secretly a Reward Model\\[2pt]
+\small Rafailov, Sharma, Mitchell, Ermon, Manning, Finn, NeurIPS 2023}
+\author{\teamnames}
+\institute{\small LLM project, Master IASD, paper 8}
+\date{December 2026}
+
+\begin{document}
+
+\section{Paper}
+
+\begin{frame}[plain]
+\titlepage
+\end{frame}
+
+\begin{frame}{Context: DPO replaces the last stage of training a chat assistant}
+\centering
+\begin{tikzpicture}[node distance=0.7cm, box/.style={draw, rounded corners, align=center, minimum width=3.3cm, minimum height=1.3cm, fill=black!3}]
+\node[box] (a) {\textbf{1. Pretraining}\\predict the next word\\on the web};
+\node[box, right=of a] (b) {\textbf{2. Fine-tuning}\\imitate answers\\written by people};
+\node[box, right=of b, draw=navy, very thick, fill=keybg] (c) {\textbf{3. Preferences}\\learn from\\``A is better than B''};
+\draw[-{Latex}] (a) -- (b); \draw[-{Latex}] (b) -- (c);
+\node[below=0.15cm of c, font=\small] {ChatGPT: \textbf{RLHF}\quad This paper: \textbf{DPO}};
+\end{tikzpicture}
+
+\vspace{14pt}
+\small Real pair from our data, prompt \emph{``Make the World go''}:\\[4pt]
+\begin{tabular}{ll}
+{\color{good}\cmark\ preferred} & \emph{``Away come down from the sky, with [...] each song really enjoyable.''}\\
+{\color{bad}$\times$ rejected} & \emph{``Away.'' [...] why are people behaving in such bizarre ways?''}
+\end{tabular}
+\keybox{People easily \textbf{compare} two answers. How can a model learn from comparisons?}
+\end{frame}
+
+\plan{1}
+
+\begin{frame}{RLHF needs a reward model and a RL loop; DPO needs neither}
+\centering
+\begin{tikzpicture}[node distance=0.6cm, box/.style={draw, rounded corners, align=center, minimum height=1.05cm, fill=black!3}]
+\node[font=\bfseries] (l1) {RLHF};
+\node[box, right=0.5cm of l1, minimum width=2.6cm] (f1) {\textbf{Fine-tuned}\\model};
+\node[box, right=of f1, minimum width=3cm] (j) {\textbf{Train a reward model}\\on comparisons};
+\node[box, right=of j, minimum width=3.2cm, fill=red!8] (rl) {\textbf{PPO loop}\\write, get scored,\\update};
+\draw[-{Latex}] (f1) -- (j); \draw[-{Latex}] (j) -- (rl);
+\node[font=\bfseries, below=1.5cm of l1] (l2) {DPO};
+\node[box, right=0.5cm of l2, minimum width=2.6cm] (f2) {\textbf{Fine-tuned}\\model};
+\node[box, right=of f2, minimum width=6.8cm, fill=keybg] (d) {\textbf{One classification loss}\\on the comparisons};
+\draw[-{Latex}] (f2) -- (d);
+\end{tikzpicture}
+
+\vspace{12pt}
+Same goal for both: \textbf{get a high reward, but stay close to the fine-tuned model}
+\[\max_{\pi_\theta}\ \mathbb{E}\big[r(x,y)\big]-\beta\,\mathrm{KL}\big(\pi_\theta\,\|\,\pref\big)\]
+\keybox{RLHF: 4 models in memory, text generation at every step. DPO: 2 models, no generation.}
+\end{frame}
+
+\begin{frame}{DPO's trick: the model's own probabilities already define a reward}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{1.} The best RLHF policy has a closed form:
+\[\pi^*(y|x)=\frac{\pref(y|x)\,e^{r(x,y)/\beta}}{Z(x)}\]
+\textbf{2.} Invert it: the reward is written with the policy
+\[r(x,y)=\beta\log\frac{\pi^*(y|x)}{\pref(y|x)}+\beta\log Z(x)\]
+\end{column}
+\begin{column}{0.46\textwidth}
+\textbf{3.} Comparisons only use \emph{differences} of rewards for the same prompt, so $Z(x)$ cancels:
+\[\hat r_\theta(y_w)-\hat r_\theta(y_l),\quad \hat r_\theta(y)=\beta\log\frac{\pi_\theta(y|x)}{\pref(y|x)}\]
+\small $Z(x)$ sums over every possible text: it is the reason RLHF needs PPO.
+\end{column}
+\end{columns}
+\keybox{$\hat r_\theta$ = how much more likely the trained model makes the answer than the starting model.}
+\end{frame}
+
+\begin{frame}{Training: push the preferred answer's reward above the rejected one's}
+\centering
+\begin{tikzpicture}
+\node[draw, rounded corners, fill=good!10, minimum width=6cm, minimum height=0.7cm] (w) at (0,1.1) {preferred answer: $\hat r_\theta(y_w)\ \uparrow$};
+\node[draw, rounded corners, fill=bad!10, minimum width=6cm, minimum height=0.7cm] (l) at (0,-0.1) {rejected answer: $\hat r_\theta(y_l)\ \downarrow$};
+\draw[{Latex}-{Latex}, thick] (3.4,1.1) -- (3.4,-0.1) node[midway, right] {margin $u$};
+\end{tikzpicture}
+
+\vspace{10pt}
+\[\mathcal{L}_{\mathrm{DPO}}=-\log\sigma(u)\qquad\text{(logistic regression)}\]
+\[\nabla_\theta\mathcal{L}=-\beta\,\underbrace{\sigma(-u)}_{\text{weight}}\big(\nabla\log\pi_\theta(y_w)-\nabla\log\pi_\theta(y_l)\big)\]
+\small Weight $\sigma(-u)$: a pair that is already well ranked counts less. The paper says that without it, the model degenerates.
+\keybox{A plain classification loss: no text is generated during training.}
+\end{frame}
+
+\section{Our IMDb study}
+
+\plan{2}
+
+\begin{frame}{Setup: the IMDb experiment of the paper, on one laptop GPU}
+\small\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{p{2.6cm}p{10.4cm}}
+\toprule
+\textbf{Why IMDb} & the only task of the paper where the reward is a known function: a sentiment classifier, so reward and distance are measured exactly\\
+\textbf{Task} & continue the first 2 to 8 tokens of a movie review so that it is \textbf{positive}\\
+\textbf{Model} & GPT-2 medium, 355M (paper: GPT-2 large, 774M)\\
+\textbf{Judge} & the paper's sentiment classifier (RoBERTa-large, \texttt{siebert}): gives $p(\text{positive})$\\
+\textbf{Machine} & laptop, RTX 4060 8\,GB. Juliet cluster (A100) not accessible in time\\
+\textbf{Code} & written by us: one Python file of about 600 lines (PyTorch, Hugging Face)\\
+\bottomrule
+\end{tabular}
+\keybox{Same judge, prompts and optimizer settings as the paper; a model half the size.}
+\end{frame}
+
+\begin{frame}{Pipeline: from reviews to 47\,844 labelled pairs, then training}
+\centering
+\begin{tikzpicture}[node distance=0.32cm, box/.style={draw, rounded corners, align=center, text width=2.25cm, minimum height=2.1cm, font=\small, fill=black!3}]
+\node[box] (a) {\textbf{1. Fine-tune}\\GPT-2 on 8k reviews\\[2pt]{\color{gray}20 min}};
+\node[box, right=of a] (b) {\textbf{2. Write}\\4 endings per prompt, 8k prompts\\[2pt]{\color{gray}7 min for 2 and 3}};
+\node[box, right=of b] (c) {\textbf{3. Judge}\\score each ending; 6 pairs per prompt\\[2pt]{\color{gray}~}};
+\node[box, right=of c, draw=navy, very thick, fill=keybg] (d) {\textbf{4. Train}\\47.8k pairs, 1 pass, 747 steps\\[2pt]{\color{gray}28 min per run}};
+\node[box, right=of d] (e) {\textbf{5. Measure}\\every 50 steps, 200 test prompts\\[2pt]{\color{gray}included}};
+\foreach \u/\v in {a/b,b/c,c/d,d/e} \draw[-{Latex}] (\u) -- (\v);
+\end{tikzpicture}
+
+\vspace{12pt}
+\textbf{reward}: mean $p(\text{positive})$ given by the judge\qquad \textbf{distance}: KL to $\pref$ (nats)
+
+\vspace{4pt}
+{\small\color{gray}Measured times on the laptop. Steps 1 to 3 run once; step 4 is repeated for each run.}
+\keybox{Methods are compared at the same distance: a higher reward is easy if the model moves further.}
+\end{frame}
+
+\begin{frame}{How a pair is made: often two endings with the same sentiment}
+\small Prompt \emph{``Make the World go''}\quad$\rightarrow$\quad 4 endings written by our fine-tuned GPT-2, scored by the judge
+\vspace{4pt}
+
+\centering
+\begin{tabular}{clc}
+\toprule
+& ending (start) & $p(\text{positive})$\\
+\midrule
+A & \emph{Away come down from the sky, with enough intricate structure [...]} & 0.999\\
+B & \emph{Round is a very well written sitcom. [...] its plot kinda sucks.} & 0.865\\
+C & \emph{Round. Manual Of Words Ornament Paint [...]} & 0.662\\
+D & \emph{Away.'' [...] why are people behaving in such bizarre ways?} & 0.003\\
+\bottomrule
+\end{tabular}
+
+\vspace{6pt}
+6 pairs: A$>$B, A$>$C, A$>$D, B$>$C, B$>$D, C$>$D
+\keybox{In \textbf{59\,\%} of the 47\,844 pairs, both endings have the same sentiment.\\A human would hesitate; the judge never does.}
+\end{frame}
+
+\begin{frame}{Our experiments: 17 training runs, about 10 GPU-hours}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{p{3.2cm}p{7.9cm}r}
+\toprule
+\textbf{Method} & \textbf{What it does} & \textbf{runs}\\
+\midrule
+\multicolumn{3}{l}{\textbf{Exp.\ 1} (the paper's): which method gives the most positive reviews without moving too far?}\\
+DPO $\beta=0.05,0.1,1$ & the paper's method; 3 seeds at $\beta=0.1$ & 5\\
+Preferred-FT & imitate only the preferred ending & 1\\
+Unlikelihood & also push down each token of the rejected one & 1\\
+Best-of-$N$ & write $N$ endings, the judge keeps the best one & no training\\
+\midrule
+\multicolumn{3}{l}{\textbf{Our studies} (not in the paper)}\\
+Noisy labels & 20\,\% of labels flipped, on near-ties or at random & 3\\
+Loss variants & DPO without its gradient weight; IPO & 2\\
+Held-out judges & 5 runs re-scored by two classifiers that never saw the pairs & 5\\
+\bottomrule
+\end{tabular}
+\keybox{Exp.\ 1 compares methods; our studies change only the labels, the loss or the judge.}
+\end{frame}
+
+\begin{frame}{Exp.\ 1: at the same distance, DPO gives the most positive reviews}
+\centering
+\vspace{-4pt}
+\includegraphics[height=0.6\textheight]{exp1_frontier.png}
+
+\vspace{-2pt}
+{\footnotesize One dot = one evaluation on 200 test prompts. Up: more positive. Right: further from the start.}
+\keybox{At KL $=3$: DPO \textbf{0.91} (3 seeds, $\pm0.01$), Unlikelihood 0.61.\quad Preferred-FT stays at KL 0.1.}
+\end{frame}
+
+\begin{frame}{With confident labels, DPO keeps drifting; $\beta$ mostly sets the speed}
+\begin{columns}[c]
+\begin{column}{0.55\textwidth}
+\includegraphics[width=\textwidth]{drift.png}
+\end{column}
+\begin{column}{0.43\textwidth}
+\small
+\begin{itemize}\setlength{\itemsep}{6pt}
+\item DPO: KL still growing after one epoch (6.2 nats at $\beta=0.1$, 9.3 at $\beta=0.05$)
+\item Each pair is seen once, always in the same direction: the best margin is infinite
+\item \textbf{IPO} targets a finite margin: levels off near KL $=1$
+\item \textbf{Without the weight} $\sigma(-u)$: 22.8 nats, generic text (\emph{``a classic classic in the American classic genres''})
+\end{itemize}
+\end{column}
+\end{columns}
+\keybox{A reward means little without its KL: the trade-off depends on the number of steps.}
+\end{frame}
+
+\begin{frame}{Noisy labels: flips on near-ties cut the drift by a third, same trade-off}
+\centering
+\vspace{-4pt}
+\includegraphics[height=0.58\textheight]{exp2_noise.png}
+
+{\footnotesize 20\,\% of labels flipped. Near-ties: flip probability $\sigma(-d/\tau)$, like a hesitating human. Random: control.}
+\keybox{Final KL: clean 6.25, near-tie flips 4.08 ($-35\,\%$), random flips 2.54 ($-59\,\%$).\\All end on the clean curve: noise slows DPO down, it does not make it worse.}
+\end{frame}
+
+\begin{frame}{DPO wins a pair by pushing both answers down}
+\begin{columns}[c]
+\begin{column}{0.55\textwidth}
+\includegraphics[width=\textwidth]{displacement.png}
+\end{column}
+\begin{column}{0.43\textwidth}
+\small Change of $\log\pi_\theta(y)$ on the training pairs, end of training:\\[6pt]
+\begin{tabular}{lrr}
+\toprule
+& preferred & rejected\\
+\midrule
+DPO $\beta=0.05$ & $-12.8$ & $-19.6$\\
+DPO $\beta=0.1$ & $-6.8$ & $-12.0$\\
+DPO $\beta=1$ & $0.0$ & $-1.2$\\
+no weight & $-35$ & $-46$\\
+\bottomrule
+\end{tabular}
+\end{column}
+\end{columns}
+\keybox{The preferred answer becomes \emph{less} likely.\\The mass goes to more positive text here; the loss does not guarantee it.}
+\end{frame}
+
+\begin{frame}{Held-out judges: no judge hacking, but the text gets less diverse}
+\centering
+\vspace{-4pt}
+\includegraphics[height=0.5\textheight]{overopt_quality.png}
+
+{\footnotesize (a) re-scored by two classifiers that never saw our pairs\qquad (b) share of distinct word pairs}
+\keybox{DPO stays on the diagonal; Best-of-$N$ falls below it.\\Lead of Best-of-32 over DPO: 0.087 (training judge), 0.040 (other judges).\\Distinct-2 drops from 0.87 to 0.82 ($\beta=0.1$) and 0.75 (no weight).}
+\end{frame}
+
+\section{Findings}
+
+\plan{3}
+
+\begin{frame}{What we learned}
+\begin{enumerate}\setlength{\itemsep}{9pt}
+\item \textbf{The paper holds on IMDb}: at the same distance, DPO beats Preferred-FT and Unlikelihood, with a loss of two lines of code, on a laptop. Held-out judges confirm the rewards.
+\item \textbf{Confident labels make DPO drift}: the KL keeps growing and $\beta$ mostly sets the speed. IPO levels off.
+\item \textbf{Where label noise falls matters}: on near-ties, a third less drift at the same trade-off.
+\item \textbf{DPO lowers the likelihood of the preferred answers too}, and the text gets less diverse.
+\end{enumerate}
+\vspace{6pt}
+{\small\color{gray}Not tested: PPO, GPT-2 large, human labels. One seed except for DPO $\beta=0.1$.}
+\end{frame}
+
+\begin{frame}{Our view of the paper}
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\textbf{Convincing}
+\begin{itemize}\small\setlength{\itemsep}{5pt}
+\item Short derivation that we could check by hand
+\item Simple to implement and cheap to run
+\item Same ranking in all our runs; confirmed by two other judges
+\end{itemize}
+\end{column}
+\begin{column}{0.47\textwidth}
+\textbf{Less convincing}
+\begin{itemize}\small\setlength{\itemsep}{5pt}
+\item The KL term is not enforced by the loss: results depend on when training stops
+\item No study of noisy labels, although humans disagree
+\item GPT-4 as judge on two tasks; PPO baseline possibly under-tuned
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Take-home}
+\centering
+\vspace{10pt}
+{\Large Your language model is secretly a reward model.}
+\vspace{14pt}
+\begin{itemize}\setlength{\itemsep}{8pt}
+\item DPO trains it like one: one classification loss instead of reinforcement learning.
+\item Check your labels, and look at the distance, not only at the reward.
+\end{itemize}
+\vspace{16pt}
+{\large Thank you. Questions?}
+\end{frame}
+
+\end{document}

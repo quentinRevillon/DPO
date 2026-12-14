@@ -1,0 +1,154 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue]{hyperref}
+\graphicspath{{../figures/}}
+\setlength{\parskip}{0pt}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\pref}{\pi_{\mathrm{ref}}}
+
+% Team: replace with the names of the team members before submission.
+\newcommand{\teamnames}{[Team names]}
+
+\title{\vspace{-1.2cm}Reproducing Direct Preference Optimization on IMDb with GPT-2 medium\\[2pt]
+\large LLM course project, Master IASD, paper 8}
+\author{\teamnames}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{abstract}
+Direct Preference Optimization (DPO)~\cite{dpo} trains a language model on pairs of answers in which one answer is preferred, with a classification loss instead of a reward model and reinforcement learning. We implemented DPO from scratch and reproduced the IMDb experiment of the paper with GPT-2 medium on one laptop GPU. At the same distance from the starting model (KL $=3$ nats), DPO reaches a mean $p(\text{positive})$ of $0.910\pm0.009$ over three seeds, against $0.61$ for Unlikelihood training, which is the ranking reported in the paper. We then ran four studies that the paper does not contain. (i)~With labels that are always confident, the KL of DPO grows during the whole epoch, and $\beta$ mostly sets its speed; IPO, which targets a finite margin, stays near a KL of 1. (ii)~Flipping 20\,\% of the labels on near-ties reduces the final KL by 35\,\% at the same reward-KL trade-off, while flipping 20\,\% at random reduces it by 59\,\%. (iii)~Removing the weight of the DPO gradient makes the KL reach 22.8 nats. (iv)~Two held-out sentiment classifiers confirm the rewards of DPO, while half of the advantage of Best-of-$N$ is specific to the judge it selects with; the text of the trained models is, however, less diverse.
+\end{abstract}
+
+\section{The paper}
+In RLHF~\cite{instructgpt}, a reward model $r$ is first fitted to pairwise comparisons with the Bradley-Terry model, $p(y_w\succ y_l\mid x)=\sigma\big(r(x,y_w)-r(x,y_l)\big)$. The language model $\pi_\theta$ is then trained with PPO to get a high reward while staying close to the supervised model $\pref$:
+\begin{equation}\label{eq:rlhf}
+\max_{\pi_\theta}\ \mathbb{E}_{x,\,y\sim\pi_\theta}\big[r(x,y)\big]-\beta\,\KL\big(\pi_\theta(\cdot|x)\,\|\,\pref(\cdot|x)\big).
+\end{equation}
+PPO keeps four models in memory, generates text at every step and is hard to tune. The key observation of the paper is that problem~\eqref{eq:rlhf} has a closed-form solution, $\pi^*(y|x)=\pref(y|x)\exp(r(x,y)/\beta)/Z(x)$, which can be inverted into $r(x,y)=\beta\log\frac{\pi^*(y|x)}{\pref(y|x)}+\beta\log Z(x)$. Since Bradley-Terry only uses differences of rewards for the same prompt, the intractable partition function $Z(x)$ cancels, and maximum likelihood on the preference pairs becomes a logistic regression on the policy itself:
+\begin{equation}\label{eq:dpo}
+\mathcal{L}_{\mathrm{DPO}}=-\mathbb{E}_{(x,y_w,y_l)}\Big[\log\sigma\big(\hat r_\theta(x,y_w)-\hat r_\theta(x,y_l)\big)\Big],\qquad \hat r_\theta(x,y)=\beta\log\frac{\pi_\theta(y|x)}{\pref(y|x)}.
+\end{equation}
+We call $\hat r_\theta$ the implicit reward and $u=\hat r_\theta(x,y_w)-\hat r_\theta(x,y_l)$ the margin. No text is generated during training. The gradient of~\eqref{eq:dpo} raises $\log\pi_\theta(y_w|x)$, lowers $\log\pi_\theta(y_l|x)$, and weights each pair by $\sigma(-u)$, the probability that the implicit reward ranks it wrongly; the authors state that without this weight the model degenerates. On IMDb with GPT-2 large, where a sentiment classifier provides the true reward, DPO obtains a higher reward than PPO at every KL, even when PPO is given the true reward. On TL;DR summarization and Anthropic-HH dialogue, judged by GPT-4, DPO matches or beats PPO.
+
+\section{Experimental setup}
+\paragraph{Why IMDb.} We reproduce the IMDb experiment (Section~6.1 and Appendix~C.1 of~\cite{dpo}) because it is the only task of the paper where the reward is a known function. Reward and KL can then be measured exactly, without human or GPT-4 judges, within the budget of one laptop GPU (RTX~4060, 8\,GB). We wrote the whole pipeline ourselves in one Python file of about 600 lines (PyTorch, \texttt{transformers}): data, supervised fine-tuning, pair generation, the five losses, training, evaluation and figures. Access to the Juliet A100 cluster, for which we had prepared GPT-2 large scripts, could not be obtained before the deadline, hence GPT-2 medium (355M parameters, half the size used in the paper).
+
+\paragraph{Reference model and pairs.} We fine-tuned GPT-2 medium for one epoch on 8{,}000 IMDb training reviews~\cite{imdb} cut at 128 tokens (AdamW, learning rate $2\cdot10^{-5}$, batch 32; the token loss goes from 3.68 to 3.50 nats). This model is $\pref$ and the starting point of every run. As in the paper, a prompt is the first 2 to 8 tokens of a review. For 8{,}000 training prompts, $\pref$ sampled 4 endings of at most 48 tokens at temperature 1, and the judge of the paper, \texttt{siebert/sentiment-roberta-large-english}, scored each text with $s=\text{logit}_{+}-\text{logit}_{-}$, so that $p(\text{positive})=\sigma(s)$. The 6 pairs of each prompt are ordered by the score; removing the 156 exact ties leaves 47{,}844 pairs. In 59\,\% of them both endings have the same sentiment, and in 58\,\% their $p(\text{positive})$ differ by less than $0.1$: many pairs are near-ties that the judge ranks without hesitation.
+
+\paragraph{Training and evaluation.} Each run uses the default settings of the paper (its Appendix~B: batch of 64 pairs, RMSprop, learning rate $10^{-6}$ with 150 linear warm-up steps), plus gradient-norm clipping at 10. The paper does not give the number of epochs for IMDb; we make one pass over the pairs (747 steps), so that no pair is seen twice and a run takes 28 minutes. To fit in 8\,GB we accumulate 16 micro-batches of 4 pairs and store $\pref$ in bf16. Every 50 steps the model writes one ending for each of 200 held-out test prompts. The prompts and the sampling seed are the same at every evaluation and for every run, so that differences between two points come from the models and not from the sampled prompts. The reward is the mean $p(\text{positive})$ of the judge, and the distance is the Monte-Carlo estimate $\KL(\pi_\theta\|\pref)\approx\frac1{200}\sum\big[\log\pi_\theta(y|x)-\log\pref(y|x)\big]$ over the sampled endings. Following the paper, methods are compared on the reward-KL plane, because the objective~\eqref{eq:rlhf} trades one for the other and a reward is meaningless without its KL. To summarize a run by one number we interpolate its reward when it crosses KL $=3$, a distance reached by DPO with $\beta\le0.1$, Unlikelihood and DPO without weight. The standard deviation over the three seeds of DPO $\beta=0.1$ is the yardstick we use to decide whether a difference between single runs is meaningful. As sanity checks, at step 0 the loss is $0.690$ ($\log 2=0.693$), the ranking accuracy $55\,\%$ and the KL $0.013$ (the bf16 rounding of $\pref$), and re-running a configuration with the same seed reproduces its numbers exactly. One run takes about 28 minutes (2.2\,s per step).
+
+\paragraph{Methods.} We train DPO with $\beta\in\{0.05, 0.1, 1\}$, with three seeds for $\beta=0.1$ to measure run-to-run variability, and the two training baselines of the paper: Preferred-FT, which maximizes $\log\pi_\theta(y_w|x)$ only, and Unlikelihood training~\cite{unlikelihood}, which maximizes $\log\pi_\theta(y_w|x)+\alpha\sum_t\log\big(1-\pi_\theta(y_{l,t}|x,y_{l,<t})\big)$ with $\alpha=1$, i.e.\ also pushes down every token of $y_l$ (the paper sweeps $\alpha\in[0,1]$; we could afford one value). Best-of-$N$ samples $N\in\{1,\dots,32\}$ endings from $\pref$ and keeps the one the judge prefers; its KL is at most $\log N-(N-1)/N$. It needs no training but uses the judge and $N$ generations at test time, so it is an upper reference rather than a competitor. We add two losses that are not in the paper: IPO~\cite{ipo}, $\big(h_w-h_l-\frac{1}{2\tau}\big)^2$ with $h=\log\pi_\theta/\pref$ and $\tau=0.1$ (target margin of 5 nats), and DPO without the gradient weight, with loss $-u$.
+
+\paragraph{Noisy labels.} The judge never hesitates, whereas humans disagree mostly on near-ties. The paper does not study imperfect labels, so we flip 20\,\% of them in two ways. To imitate a hesitating annotator, a pair with score gap $d$ is flipped with probability $\sigma(-d/\tau)$, the Bradley-Terry probability of choosing the worse ending, with $\tau=1.13$ set so that 19.9\,\% of the pairs are flipped; 99.96\,\% of the flipped pairs are near-ties. As a control, the same fraction is flipped uniformly at random, which hits near-ties at their base rate (59\,\%). The control separates the amount of noise from where it falls.
+
+\paragraph{Reward over-optimization.} A policy can raise the score of a classifier by exploiting its errors rather than by learning sentiment~\cite{gao}. We therefore re-ran five configurations (DPO with $\beta=0.05,0.1,1$, IPO and DPO without weight) and Best-of-$N$ while also scoring every evaluated text with two IMDb classifiers that never saw our pairs, \texttt{lvwerra/distilbert-imdb} and \texttt{textattack/roberta-base-imdb}. On 300 IMDb test reviews they reach an accuracy of $0.92$ and $0.95$ (training judge: $0.94$), and on 40-word excerpts, close to our texts, they agree with the training judge on $87\,\%$ and $88\,\%$ of the cases. Since these judges only see sentiment, we also measure the diversity of the 200 texts (distinct-2, the fraction of distinct word bigrams) and their perplexity under the original GPT-2 small, a model used nowhere in training.
+
+\section{Results}
+\subsection{Comparison of the methods}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\linewidth]{exp1_frontier.png}
+\caption{Reward against KL to $\pref$. Each dot is one evaluation on 200 test prompts, each line one run. For Best-of-$N$ the KL is the analytical upper bound.}
+\label{fig:exp1}
+\end{figure}
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lccccc}
+\toprule
+Run (one epoch, 747 steps) & KL (nats) & reward & reward at KL $=3$ & margin $u$ & accuracy\\
+\midrule
+Fine-tuned model $\pref$ (start) & 0.01 & 0.558 & n/a & 0 & 0.55\\
+DPO $\beta=0.05$ & 9.26 & 0.974 & 0.895 & 0.34 & 0.73\\
+DPO $\beta=0.1$ (3 seeds) & $6.17\pm0.18$ & $0.954\pm0.005$ & $0.910\pm0.009$ & $0.49\pm0.03$ & $0.73\pm0.01$\\
+DPO $\beta=1$ & 0.54 & 0.744 & not reached & 1.14 & 0.77\\
+Preferred-FT & 0.11 & 0.630 & not reached & 0.05 & 0.68\\
+Unlikelihood & 4.26 & 0.605 & 0.611 & 0.08 & 0.60\\
+IPO $\tau=0.1$ & 0.99 & 0.805 & not reached & 0.16 & 0.78\\
+DPO without weight & 22.79 & 0.984 & 0.907 & 1.06 & 0.69\\
+Best-of-32 (no training) & $\le2.50$ & 0.974 & n/a & n/a & n/a\\
+\midrule
+DPO $\beta=0.1$, 20\,\% flips on near-ties & 4.08 & 0.936 & 0.892 & 0.33 & 0.71\\
+DPO $\beta=0.1$, 20\,\% random flips & 2.54 & 0.870 & not reached & 0.15 & 0.63\\
+DPO $\beta=1$, 20\,\% flips on near-ties & 0.40 & 0.705 & not reached & 0.65 & 0.67\\
+\bottomrule
+\end{tabular}
+\caption{End of training: KL, reward, and reward when the run crosses KL $=3$ (linear interpolation). Margin $u=\beta(h_w-h_l)$ (with $\beta=0.1$ for the non-DPO losses) and ranking accuracy (fraction of pairs with $u>0$) are averaged over the last 10 training logs (steps 650 to 740) and measured on the training labels, flipped ones included. Mean $\pm$ standard deviation over three seeds; one seed otherwise.}
+\label{tab:main}
+\end{table}
+
+Figure~\ref{fig:exp1} and Table~\ref{tab:main} show that all DPO runs, for every $\beta$ and seed, follow one reward-KL curve that lies above both training baselines. At KL $=3$, DPO reaches $0.910\pm0.009$ and Unlikelihood $0.611$: Unlikelihood moves as far from $\pref$ as DPO but its reward barely changes, because it pushes down every token of the rejected ending, including the common words it shares with the chosen one, with no anchor to $\pref$. Preferred-FT hardly moves (KL $0.11$, reward $0.63$): the preferred endings are samples of $\pref$, so imitating them teaches little. Apart from the model size and the absence of PPO, this is the ranking of Figure~2 of the paper.
+
+Two observations go beyond the paper. First, the KL of DPO never levels off: it reaches 6.2 nats for $\beta=0.1$ and 9.3 for $\beta=0.05$ at the end of the epoch. Within one epoch, $\beta$ mostly sets how fast a run moves along the common curve, not where it stops. This is expected from the loss: every pair is seen once, always in the same direction, so the empirical preference probability is 1, and the optimal margin of~\eqref{eq:dpo} is infinite whatever $\beta$~\cite{ipo}. IPO, which regresses the margin towards a finite target, behaves as predicted: its KL stays between 0.86 and 1.06 from step 400 on, with a reward between 0.78 and 0.84, and it has the best ranking accuracy (0.78) with one of the smallest margins (0.16). Its mean gap $h_w-h_l$ (1.6 nats) is still below the 5-nat target at the end of the epoch, so this plateau is not the optimum of IPO, and one epoch does not show where IPO would stop. Second, Best-of-$N$ is above DPO (0.95 for $N=8$ at KL $\le1.2$), so one epoch of DPO does not extract all the information the judge provides; Section~\ref{sec:overopt} shows that part of this gap is specific to the judge.
+
+\subsection{Effect of noisy labels}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{exp2_noise.png}
+\caption{Noisy labels. (a) KL during training. (b) Final reward against final KL; grey dots are all evaluations of the clean runs of Figure~\ref{fig:exp1}.}
+\label{fig:exp2}
+\end{figure}
+Flipping 20\,\% of the labels on near-ties lowers the final KL of DPO $\beta=0.1$ from 6.25 to 4.08 nats ($-35\,\%$), with a final reward of 0.936 instead of 0.949; flipping the same number at random lowers it to 2.54 nats ($-59\,\%$) and 0.870 (Figure~\ref{fig:exp2}). These KL differences (2.2 and 3.7 nats) are more than ten times the standard deviation between seeds (0.18). In panel (b) the three final points lie on the curve of the clean runs: at KL $=2.54$ the clean seeds give 0.879 to 0.903, the near-tie noise 0.910 and the random noise 0.870. Noise therefore does not make DPO less efficient at a given KL; it makes the run travel less far along the same curve. Random flips slow it down more because they also invert pairs on which the judge was confident, and these pairs now contradict the rest of the data: the final margin drops to 0.15 and the accuracy on the training labels to 0.63, against 0.33 and 0.71 for near-tie flips. With $\beta=1$ the model barely moves in either case. This suggests that labels produced by a classifier or an LLM that is always confident push DPO further from $\pref$ than hesitant human labels would. Hesitant labels play a role close to the label smoothing of conservative DPO~\cite{cdpo}, but they do not stop the drift, because one label per pair cannot tell the loss that two answers are equally good. All noisy runs use one seed.
+
+\subsection{Gradient weight and likelihood of the answers}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\linewidth]{displacement.png}
+\caption{Change of the log-likelihood of chosen (solid) and rejected (dotted) training endings relative to $\pref$.}
+\label{fig:disp}
+\end{figure}
+Without the weight $\sigma(-u)$, DPO follows the same curve up to a KL of about 5 nats (reward 0.907 at KL $=3$), then never slows down and ends at 22.8 nats. The text remains grammatical but becomes generic (``This movie really captures a classic classic in the American classic genres''). The weight is what keeps already-won pairs from driving the drift; we do not observe the full degeneration the paper describes, which may require more than one epoch at a learning rate of $10^{-6}$. We note that the paper supports its claim with its Appendix Table~3, which actually shows samples of the Unlikelihood baseline.
+
+Figure~\ref{fig:disp} shows how DPO widens the margin: it lowers the likelihood of both endings, the rejected one faster. Over the last 10 logs, $\log\pi_\theta(y_w)-\log\pref(y_w)$ is $-6.8$ nats for $\beta=0.1$ and $-12.8$ for $\beta=0.05$, against $-12.0$ and $-19.6$ for $y_l$; without the weight it reaches $-35$ and $-46$. Among the preference losses, only IPO and DPO $\beta=1$ keep $y_w$ near its initial likelihood. This likelihood displacement has been reported on larger models~\cite{dpop,razin}. Since the reward of the sampled texts keeps increasing, the mass removed from the training endings goes to other endings that the judge finds more positive; nothing in the loss guarantees this in general.
+
+\subsection{Reward over-optimization and text quality}\label{sec:overopt}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{overopt_quality.png}
+\caption{(a) Mean score of the two held-out judges against the score of the training judge, for every evaluation; points on the diagonal mean that the judges agree. (b) Diversity of the 200 test texts (distinct-2) against KL.}
+\label{fig:overopt}
+\end{figure}
+If DPO raised the score of the training judge by exploiting its specific errors, the held-out judges would score the same texts lower and lower as the KL grows, and the points of Figure~\ref{fig:overopt}(a) would fall below the diagonal~\cite{gao}. They do not. Over all 80 evaluations of the five runs, the mean held-out score minus the training score stays between $-0.014$ and $+0.060$ and does not decrease with the KL; it is already $+0.025$ at step 0, because the judges are calibrated differently. The largest gaps come from DPO $\beta=1$ (mean $+0.030$) and are positive: the held-out judges rate its texts higher than the training judge does, not lower. At the end of training, the held-out judges give 0.755 to DPO $\beta=1$ (training judge: 0.744), 0.965 to $\beta=0.1$ (0.949), 0.974 to $\beta=0.05$ (0.974) and 0.995 to DPO without weight at 22.8 nats (0.984). The re-runs reproduced the training scores and KL of Section~3.1 exactly, so these judges evaluate the same models.
+
+Best-of-$N$ behaves differently: it selects, among $N$ samples, the one the training judge prefers, and therefore also the texts this judge overrates. Its points fall below the diagonal as $N$ grows, down to $-0.072$ for $N=8$. At the KL of Best-of-32 (2.50), it beats DPO (mean of $\beta=0.05$ and $0.1$, interpolated) by $0.087$ according to the training judge, but by $0.040$ according to the held-out judges: half of its advantage over DPO exists only for the judge it selects with. This is the over-optimization described by~\cite{gao}, and here it affects the baseline that uses the judge at test time, not DPO.
+
+Sentiment judges cannot see the form of the text. On the same 200 texts, the diversity decreases as the KL grows (Figure~\ref{fig:overopt}(b)): distinct-2 goes from 0.870 at step 0 to 0.820 for $\beta=0.1$, 0.814 for $\beta=0.05$ and 0.752 without the weight, while IPO and DPO $\beta=1$, which stay below KL 1.1, end at 0.850 and 0.858 (perplexity 69.1 and 73.8). The perplexity under GPT-2 small decreases too, from 81.6 to 57.0 ($\beta=0.1$) and 49.7 (without weight): the texts become more predictable, not less fluent. The models reach their reward partly by reusing the same enthusiastic phrases, as in the example of Section~3.3. This mild form of over-optimization is invisible to the reward, and a human evaluation would be needed to measure its cost.
+
+\section{Critical analysis}
+We liked the paper. The derivation is short and can be checked by hand: inverting the closed-form solution of~\eqref{eq:rlhf} removes $Z(x)$ and turns RLHF into a logistic regression. The method needs a few lines of code and ran on a laptop, which PPO would not have. The paper also opened a line of work (IPO, KTO, SimPO, online DPO) and DPO is used to align open models. On IMDb, the ranking of the methods was the same in all our runs, with three seeds, three values of $\beta$ and a model half the size, and the held-out judges confirm the rewards, so we are convinced by this part of the results.
+
+Other parts convinced us less. The KL term of~\eqref{eq:rlhf} is not really enforced by the loss: in our runs the KL kept growing until the end of training, so a reward at a given checkpoint means little without its KL, and the effective trade-off depends on the number of steps as much as on $\beta$. The preference data are fixed before training and the paper does not study label noise, although human annotators often disagree; our second experiment shows that where the noise falls changes how far DPO moves. The paper does not check its IMDb rewards with a second judge; we found no exploitation of the judge by DPO, but a loss of diversity that sentiment classifiers cannot see. The two other tasks rely on GPT-4 as a judge, which is known to favour long answers and the first answer it reads, and is compared with humans on small samples only. Finally, the authors acknowledge that their PPO baseline on Anthropic-HH may be under-tuned.
+
+Our study has its own limits. We did not run PPO, the main baseline of the paper, so we cannot confirm that DPO beats it. We used GPT-2 medium instead of GPT-2 large, 8{,}000 prompts instead of 25{,}000, 200 test prompts, and one seed except for DPO $\beta=0.1$. The KL is a Monte-Carlo estimate on 200 samples with a bf16 reference. Our labels come from a classifier and the hesitating annotator is simulated; text quality is assessed by automatic measures only.
+
+\section{Conclusion}
+On IMDb, at equal distance from the starting model, DPO produced more positive reviews than Preferred-FT and Unlikelihood, as in the paper, with a loss of two lines of code, and two held-out classifiers confirm these rewards. With confident labels, the model kept drifting during the whole epoch and the likelihood of both chosen and rejected answers decreased, while IPO stayed near a KL of 1. Labels that hesitate on near-ties reduced the drift by a third at the same reward-KL trade-off. The next steps would be GPT-2 large and a PPO baseline, several seeds for the noisy runs, and human labels on a sample of near-ties.
+
+\section*{Use of AI assistants}
+We used an AI assistant (Claude, Anthropic) throughout the project. It wrote the code of the pipeline (\texttt{dpo.py}, \texttt{plots.py}, \texttt{quality.py} and the run scripts) following our specifications, and we reviewed it, ran it and checked its behaviour, for instance that the loss equals $\log 2$ at step 0 and that a run is reproduced exactly with the same seed. It also helped write and proofread this report and the slides of the presentation. The choice of the paper and of the experiments, the reading of the results and the final text were discussed and validated by the team, and every number of the report was checked against the run logs (\texttt{runs/*/log.jsonl}, \texttt{runs\_overopt/*/log.jsonl}) and the summary files (\texttt{figures/summary.json}, \texttt{figures/quality.json}).
+
+\small
+\begin{thebibliography}{9}\setlength{\itemsep}{0pt}
+\bibitem{dpo} R.~Rafailov, A.~Sharma, E.~Mitchell, S.~Ermon, C.~D.~Manning, C.~Finn. Direct Preference Optimization: Your Language Model is Secretly a Reward Model. \emph{NeurIPS}, 2023.
+\bibitem{instructgpt} L.~Ouyang et al. Training language models to follow instructions with human feedback. \emph{NeurIPS}, 2022.
+\bibitem{unlikelihood} S.~Welleck, I.~Kulikov, S.~Roller, E.~Dinan, K.~Cho, J.~Weston. Neural Text Generation with Unlikelihood Training. \emph{ICLR}, 2020.
+\bibitem{ipo} M.~G.~Azar et al. A General Theoretical Paradigm to Understand Learning from Human Preferences. \emph{AISTATS}, 2024.
+\bibitem{cdpo} E.~Mitchell. A note on DPO with noisy preferences and relationship to IPO. Technical note, 2023.
+\bibitem{gao} L.~Gao, J.~Schulman, J.~Hilton. Scaling Laws for Reward Model Overoptimization. \emph{ICML}, 2023.
+\bibitem{dpop} A.~Pal, D.~Karkhanis, S.~Dooley, M.~Roberts, S.~Naidu, C.~White. Smaug: Fixing Failure Modes of Preference Optimisation with DPO-Positive. arXiv:2402.13228, 2024.
+\bibitem{razin} N.~Razin, S.~Malladi, A.~Bhaskar, D.~Chen, S.~Arora, B.~Hanin. Unintentional Unalignment: Likelihood Displacement in Direct Preference Optimization. \emph{ICLR}, 2025.
+\bibitem{imdb} A.~L.~Maas et al. Learning Word Vectors for Sentiment Analysis. \emph{ACL}, 2011.
+\end{thebibliography}
+\end{document}
