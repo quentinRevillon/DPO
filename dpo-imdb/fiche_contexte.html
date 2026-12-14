@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiche de contexte : nos expériences DPO</title>
+<meta name="claude:search" content="Fiche de contexte, en français, sur nos expériences de reproduction de Direct Preference Optimization (DPO) sur IMDb avec GPT-2 medium : montage, données, mesures, expérience 1 (comparaison des méthodes au même KL), expérience 2 (labels bruités), variantes de la loss (sans poids, IPO), déplacement de vraisemblance, sur-optimisation vérifiée par deux juges indépendants, Best-of-N, diversité du texte, limites, questions d'oral et glossaire. Figures et tableaux chiffrés.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f2f7);--card:light-dark(#ffffff,#0b3040);--mute:light-dark(#3b5864,#a3c2ce);--acc:#ff2e7e;--line:light-dark(#b7d7e3,#1e4b5d);--soft:light-dark(#eef8fb,#0f3a4c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:700}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:700;margin:0 0 14px}
+h3{font-size:21px;font-weight:500;margin:30px 0 8px}
+p,ul,ol{max-width:72ch}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header.band{background:var(--ink);color:var(--bg)}
+header .lead{font-size:19px;max-width:62ch;margin:16px 0 0}
+header .ref{font-size:14px;opacity:.8;margin-top:10px}
+.pipe{display:grid;gap:14px;margin-top:30px}
+.lane{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lane b{font-family:"Space Grotesk";font-size:15px;width:64px;flex:none}
+.box{background:light-dark(#0f3a4c,#dff1f7);color:light-dark(#dff1f7,#06222e);border-radius:8px;padding:9px 12px;font-size:14px}
+.box.hot{background:var(--acc);color:#fff}
+.arr{opacity:.7}
+.lane small{opacity:.75;font-size:13px;flex-basis:100%;padding-left:72px}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:8px max(5vw,16px);overflow-x:auto}
+nav.scroll a{flex:none;text-decoration:none;font-size:14px;padding:8px 10px;border-radius:6px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--card);outline:2px solid var(--acc)}
+section{border-top:1px solid var(--line)}
+section:nth-of-type(even){background:var(--soft)}
+.f{background:var(--card);border-radius:10px;padding:14px 16px;margin:14px 0;overflow-x:auto}
+.f .katex-display{margin:4px 0}
+.where{margin-top:-4px}
+.ex{background:var(--card);border-radius:10px;padding:14px 18px;margin:16px 0}.ex h4{margin:0 0 8px;font:500 17px "Space Grotesk",Inter,sans-serif}.ex>p:last-child{margin-bottom:0}
+.quote{font-style:italic}
+.tok span{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin:2px;font:14px ui-monospace,Consolas,monospace;background:var(--soft)}
+pre.plain{background:var(--card);color:var(--ink)}
+.key{background:var(--card);border-radius:10px;padding:14px 18px;margin:18px 0;max-width:76ch}
+.key strong:first-child{color:var(--acc)}
+table{border-collapse:collapse;width:100%;background:var(--card);border-radius:10px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Space Grotesk";font-weight:500}
+.tw{overflow-x:auto;margin:14px 0}
+.num td:not(:first-child),.num th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+pre{background:#06222e;color:#e4f2f7;border-radius:10px;padding:14px 16px;font-size:13.5px;line-height:1.5;overflow-x:auto;margin:0}
+.code{position:relative;margin:14px 0}
+.code button{position:absolute;top:8px;right:8px;min-height:36px;padding:6px 12px;border-radius:6px;border:0;background:var(--acc);color:#fff;font:600 14px Inter;cursor:pointer}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps>li{counter-increment:s;position:relative;padding-left:40px;margin:10px 0}
+.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 14px/28px "Space Grotesk";text-align:center}
+.qa details{background:var(--card);border-radius:10px;padding:12px 16px;margin:8px 0;max-width:80ch}
+.qa summary{cursor:pointer;font-weight:600}
+.qa details p{margin:8px 0 0}
+
+
+.cap{font-size:13px;color:var(--mute);margin-top:6px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.mute{color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}.lane small{padding-left:0}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.concl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:26px}
+.concl>div{background:rgba(127,127,127,.2);border-radius:10px;padding:12px 14px}
+.concl b{font:700 22px "Space Grotesk",Inter,sans-serif;color:var(--acc)}
+.concl p{margin:4px 0 0;font-size:15px}
+.fig{margin:18px 0;max-width:920px}
+.fig img{width:100%;height:auto;background:#fff;border-radius:8px;padding:6px;display:block}
+.fig figcaption{font-size:13.5px;color:var(--mute);margin-top:6px}
+.call{border-left:4px solid var(--acc);background:var(--card);border-radius:0 10px 10px 0;padding:12px 16px;margin:16px 0;max-width:80ch}
+.call p{margin:0}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Nos expériences DPO sur IMDb : tout le contexte avant la présentation</h1>
+<p class="lead">Nous avons réimplémenté DPO de zéro et refait l'expérience IMDb du papier avec GPT-2 medium sur un GPU de portable, puis ajouté quatre études qui ne sont pas dans le papier. Cette fiche explique chaque expérience : pourquoi on l'a faite, comment, ce qu'on a obtenu, et ce qu'on peut en conclure ou non. Elle se lit sans connaître le papier : la section 1 le résume, et chaque terme technique est défini dans le <a href="#gloss">glossaire</a> (section 11).</p>
+<div class="concl">
+<div><b>1</b><p><strong>Le résultat du papier tient.</strong> À distance égale du modèle de départ (KL = 3 nats), DPO donne 0,91 de p(positif), contre 0,61 pour Unlikelihood.</p></div>
+<div><b>2</b><p><strong>Avec des labels « sûrs d'eux », DPO dérive sans s'arrêter.</strong> Le KL croît jusqu'à la fin de l'époque ; β change surtout la vitesse.</p></div>
+<div><b>3</b><p><strong>Des labels bruités sur les cas serrés freinent la dérive d'un tiers</strong>, sans perte de score à distance égale.</p></div>
+<div><b>4</b><p><strong>Pas de sur-optimisation du juge</strong> : deux juges indépendants confirment les scores. Mais le texte devient moins varié.</p></div>
+</div>
+</div></header>
+
+<nav class="scroll" aria-label="Sommaire">
+<a href="#papier">1 Le papier</a><a href="#montage">2 Montage</a><a href="#mesure">3 Mesures</a><a href="#exp1">4 Exp. 1</a><a href="#exp2">5 Exp. 2</a><a href="#poids">6 Poids et IPO</a><a href="#depl">7 Probabilités</a><a href="#overopt">8 Sur-optimisation</a><a href="#limites">9 Limites</a><a href="#oral">10 Questions</a><a href="#gloss">11 Glossaire</a>
+</nav>
+
+<section class="band" id="papier"><div class="wrap">
+<h2>1. Le papier en trois minutes</h2>
+<p><strong>Le problème.</strong> Pour qu'un modèle de langue réponde comme on le souhaite, on lui montre des paires de réponses à un même prompt, l'une <em>préférée</em> (\(y_w\)), l'autre <em>rejetée</em> (\(y_l\)). La méthode classique, le RLHF, se fait en deux temps : on entraîne un <strong>modèle de récompense</strong> qui note les réponses, puis on optimise le modèle de langue contre cette note avec un algorithme d'apprentissage par renforcement, PPO. Le but est d'avoir une note élevée sans trop s'éloigner du modèle de départ \(\pi_{ref}\) :</p>
+<div class="f">$$\max_{\pi_\theta}\ \mathbb E_{x,\ y\sim\pi_\theta}\big[r(x,y)\big]-\beta\,\mathrm{KL}\big(\pi_\theta(\cdot|x)\,\|\,\pi_{ref}(\cdot|x)\big)$$</div>
+<p>\(r\) est la récompense, \(\beta\) le prix de l'éloignement, et le KL mesure l'éloignement (section 3). PPO est lourd : quatre modèles en mémoire, génération de texte à chaque pas, réglages délicats.</p>
+<p><strong>L'idée de DPO.</strong> Ce problème a une solution exacte, \(\pi^*(y|x)=\pi_{ref}(y|x)\,e^{r(x,y)/\beta}/Z(x)\). On peut donc écrire la récompense avec la politique : \(r=\beta\log\frac{\pi^*}{\pi_{ref}}+\beta\log Z(x)\). Quand on compare deux réponses au même prompt, \(Z(x)\), incalculable, s'annule. Il reste une simple régression logistique sur les paires :</p>
+<div class="f">$$\mathcal L_{DPO}=-\mathbb E\Big[\log\sigma\big(\hat r_\theta(x,y_w)-\hat r_\theta(x,y_l)\big)\Big],\qquad \hat r_\theta(x,y)=\beta\log\frac{\pi_\theta(y|x)}{\pi_{ref}(y|x)}$$</div>
+<p>\(\hat r_\theta\) est la <strong>récompense implicite</strong> : de combien le modèle entraîné a rendu la réponse plus probable que le modèle de départ. La différence \(\hat r_\theta(y_w)-\hat r_\theta(y_l)\) s'appelle la <strong>marge</strong>. Pas de modèle de récompense, pas de génération pendant l'entraînement.</p>
+<p><strong>Ce que montre le papier.</strong> Sur IMDb (GPT-2 large), DPO obtient plus de récompense que PPO à chaque niveau de KL ; sur le résumé (TL;DR) et le dialogue (Anthropic HH), jugés par GPT-4, il fait aussi bien ou mieux que PPO. Pour tous les détails de la théorie, voir la <a href="fiche_dpo.html">fiche DPO</a>.</p>
+</div></section>
+
+<section class="band" id="montage"><div class="wrap">
+<h2>2. Notre montage : du texte brut aux 47 844 paires</h2>
+<p><strong>Pourquoi IMDb.</strong> C'est la seule tâche du papier où la « vraie » récompense est connue : c'est un classifieur de sentiment. On peut donc mesurer exactement récompense et distance sans juges humains ni GPT-4, avec un petit budget. Nous avons écrit tout le code nous-mêmes : un fichier Python (<code>dpo.py</code>, environ 600 lignes, PyTorch et transformers) fait toute la chaîne.</p>
+<ol class="steps">
+<li><strong>Données</strong> (jeu IMDb, Maas et al. 2011) : 25 000 critiques d'entraînement et 25 000 de test, mélangées. Un <strong>prompt</strong> est le début d'une critique, de 2 à 8 tokens tirés au hasard, comme dans le papier. Exemple : « Make the World go ».</li>
+<li><strong>Fine-tuning supervisé (SFT)</strong> : GPT-2 medium (355 M paramètres) apprend à écrire des critiques sur 8 000 critiques coupées à 128 tokens, une époque, AdamW, taux 2·10⁻⁵, lots de 32. La loss passe de 3,68 à 3,50 nats par token, en 20 minutes. Ce modèle est \(\pi_{ref}\) ; tous les runs partent de lui.</li>
+<li><strong>Génération</strong> : pour 8 000 prompts d'entraînement, le modèle SFT écrit 4 suites d'au plus 48 tokens (échantillonnage à température 1). 32 000 suites en 6 minutes.</li>
+<li><strong>Jugement</strong> : le classifieur du papier, <code>siebert/sentiment-roberta-large-english</code>, note chaque texte. Le score est \(s\) = logit(positif) − logit(négatif), et \(p(\text{positif})=\sigma(s)\). En moyenne, les suites SFT ont p = 0,54 : la moitié sont négatives.</li>
+<li><strong>Paires</strong> : les 4 suites d'un prompt donnent 6 paires ; la mieux notée devient \(y_w\). On retire les 156 paires à égalité exacte : <strong>47 844 paires</strong>.</li>
+<li><strong>Entraînement</strong> : une passe sur toutes les paires, soit 747 pas de 64 paires, avec les réglages du papier (RMSprop, taux 10⁻⁶, 150 pas de montée). Sur 8 Go de GPU, on accumule 16 micro-lots de 4 paires et on garde la référence en bf16. Environ 2,2 s par pas, 28 minutes par run avec les évaluations.</li>
+</ol>
+<div class="ex"><h4>Un exemple réel de paires</h4>
+<p>Pour le prompt « Make the World go », le modèle SFT a écrit 4 suites ; le juge leur donne p(positif) = 0,999 (A), 0,865 (B), 0,662 (C) et 0,003 (D). On obtient les paires A≻B, A≻C, A≻D, B≻C, B≻D, C≻D. La paire A≻B oppose deux critiques positives : un humain pourrait hésiter, le juge non.</p>
+<p><strong>Une statistique clé :</strong> dans 59 % des paires, les deux suites ont le même sentiment selon le juge, et dans 58 % l'écart de p(positif) est inférieur à 0,1. Beaucoup de paires sont donc des « quasi-égalités » tranchées sans hésitation. C'est l'origine de l'expérience 2.</p></div>
+<p><strong>Machine.</strong> Tout a tourné sur un portable (RTX 4060, 8 Go). Nous avions préparé des scripts pour GPT-2 large sur le cluster Juliet (A100), mais l'accès SSH a été refusé jusqu'à la fin ; d'où GPT-2 medium, deux fois plus petit que dans le papier.</p>
+<div class="tw"><table class="stack">
+<thead><tr><th></th><th>Papier</th><th>Nous</th><th>Pourquoi</th></tr></thead>
+<tbody>
+<tr><td>Modèle</td><td>GPT-2 large (774 M)</td><td>GPT-2 medium (355 M)</td><td>Tient sur 8 Go</td></tr>
+<tr><td>Prompts</td><td>25 000</td><td>8 000</td><td>Temps de calcul (un run en 28 min)</td></tr>
+<tr><td>Évaluation</td><td>Tous les 100 pas</td><td>Tous les 50 pas, 200 prompts de test</td><td>Courbes plus fines</td></tr>
+<tr><td>Juge, β, optimiseur</td><td colspan="2">Identiques</td><td>Reproduire le papier</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="mesure"><div class="wrap">
+<h2>3. Comment on mesure : récompense et distance</h2>
+<ul>
+<li><strong>Récompense</strong> : tous les 50 pas, le modèle écrit une suite pour chacun des 200 prompts de test, toujours avec la même graine aléatoire. On note chaque texte avec le juge et on fait la moyenne de p(positif). Au départ (modèle SFT) : 0,558.</li>
+<li><strong>Distance, ou KL</strong> : à quel point le modèle entraîné s'est éloigné de \(\pi_{ref}\). On l'estime sur ces mêmes 200 suites : moyenne de \(\log\pi_\theta(y|x)-\log\pi_{ref}(y|x)\), en nats. Un KL de 6 veut dire que les textes du modèle sont en moyenne (géométrique) e⁶ ≈ 400 fois plus probables pour lui que pour le modèle de départ. Au pas 0, on mesure 0,013 au lieu de 0, à cause de l'arrondi bf16 de la référence.</li>
+<li><strong>Frontière récompense / KL</strong> : chaque évaluation donne un point (KL, récompense). Une méthode est meilleure si elle obtient plus de récompense <em>au même KL</em>. Comparer des scores sans leur KL ne veut rien dire : il suffit de s'éloigner davantage pour monter le score.</li>
+<li><strong>Récompense à KL = 3</strong> : pour résumer une courbe en un nombre, on interpole linéairement le score au moment où le run passe à 3 nats.</li>
+</ul>
+<div class="key"><strong>Pourquoi le KL et pas le nombre de pas ?</strong> C'est l'objectif même du RLHF et de DPO : maximiser la récompense moins β × KL. Le papier compare les méthodes ainsi (sa figure 2), et nous aussi.</div>
+</div></section>
+
+<section class="band" id="exp1"><div class="wrap">
+<h2>4. Expérience 1 : à distance égale, DPO bat les autres méthodes</h2>
+<p><strong>Question.</strong> Est-ce que DPO obtient plus de récompense que les méthodes simples, pour le même éloignement ? C'est l'expérience principale du papier (section 6.1, figure 2).</p>
+<p><strong>Les méthodes comparées</strong>, toutes entraînées sur les mêmes paires, une époque :</p>
+<ul>
+<li><strong>DPO</strong> avec β = 0,05, 0,1 et 1 ; trois graines pour β = 0,1, pour mesurer la variabilité entre runs.</li>
+<li><strong>Preferred-FT</strong> : on continue le SFT sur les seules réponses préférées, \(-\log\pi_\theta(y_w|x)\). Teste si la réponse rejetée apporte quelque chose.</li>
+<li><strong>Unlikelihood</strong> (Welleck et al.) : on monte \(y_w\) et on pénalise chaque token de \(y_l\) par \(\log(1-\pi_\theta(y_{l,t}|\cdot))\), sans référence ni KL.</li>
+<li><strong>Best-of-N</strong> : sans entraînement. On génère N suites avec le modèle SFT, le juge choisit la meilleure. Son KL est borné par \(\log N-(N-1)/N\). C'est une borne haute, pas un concurrent équitable : il utilise le juge lui-même et coûte N générations.</li>
+</ul>
+<figure class="fig"><img src="figures/exp1_frontier.png" alt="Récompense contre KL pour chaque méthode"><figcaption>Chaque point est une évaluation sur 200 prompts de test, chaque ligne un run.</figcaption></figure>
+<div class="tw"><table class="num">
+<thead><tr><th>Run (747 pas)</th><th>KL final</th><th>p final</th><th>p à KL = 3</th></tr></thead>
+<tbody>
+<tr><td>Modèle SFT (départ)</td><td>0,01</td><td>0,558</td><td></td></tr>
+<tr><td>DPO β = 0,05</td><td>9,26</td><td>0,974</td><td>0,895</td></tr>
+<tr><td>DPO β = 0,1 (3 graines)</td><td>6,17 ± 0,18</td><td>0,954 ± 0,005</td><td>0,910 ± 0,009</td></tr>
+<tr><td>DPO β = 1</td><td>0,54</td><td>0,744</td><td>non atteint</td></tr>
+<tr><td>Preferred-FT</td><td>0,11</td><td>0,630</td><td>non atteint</td></tr>
+<tr><td>Unlikelihood</td><td>4,26</td><td>0,605</td><td>0,611</td></tr>
+<tr><td>Best-of-32 (sans entraînement)</td><td>≤ 2,50</td><td>0,974</td><td></td></tr>
+</tbody></table></div>
+<p class="mute">± : écart-type sur les 3 graines. Les autres runs ont une seule graine.</p>
+<h3>Ce qu'on en conclut</h3>
+<ul>
+<li><strong>DPO domine</strong> : tous les runs DPO suivent la même courbe, au-dessus de Preferred-FT et d'Unlikelihood. Même classement que le papier, avec un modèle deux fois plus petit.</li>
+<li><strong>Unlikelihood s'éloigne sans progresser</strong> (KL 4,3, score 0,61) : pénaliser chaque token de \(y_l\), y compris les mots ordinaires, déforme le modèle sans lui apprendre le sentiment.</li>
+<li><strong>Preferred-FT ne bouge presque pas</strong> (KL 0,11) : imiter les réponses préférées n'apprend presque rien, car elles ressemblent déjà à ce que le modèle produit.</li>
+<li><strong>Surprise : le KL ne s'arrête pas.</strong> Avec β = 0,1, il monte jusqu'à 6,2 nats à la fin de l'époque, 9,3 avec β = 0,05, sans plateau. β change surtout la <em>vitesse</em> du déplacement sur la courbe, pas son point d'arrivée. La théorie l'explique : avec des préférences observées une fois et toujours dans le même sens, l'optimum de DPO est une marge infinie (section 6).</li>
+<li><strong>Best-of-N est au-dessus</strong> : 0,95 pour N = 8 à KL ≤ 1,2. Une époque de DPO n'exploite donc pas toute l'information du juge. Mais la section 8 montre qu'une partie de cet avantage est propre au juge.</li>
+</ul>
+</div></section>
+
+<section class="band" id="exp2"><div class="wrap">
+<h2>5. Expérience 2 : et si les labels étaient bruités, comme ceux d'humains ?</h2>
+<p><strong>D'où vient l'idée.</strong> Le juge tranche toujours, même entre deux critiques positives à 0,99 et 0,97. Un humain hésiterait et se tromperait parfois. Le papier n'étudie pas l'effet de labels imparfaits. Nous avons donc inversé 20 % des labels de deux façons.</p>
+<div class="two">
+<div class="ex"><h4>Bruit « humain » (Bradley-Terry)</h4>
+<p>Chaque paire est inversée avec la probabilité \(\sigma(-d/\tau)\), où \(d\) est l'écart de score du juge et \(\tau=1{,}13\), choisi pour inverser 19,9 % des paires. C'est la probabilité qu'un annotateur suivant le modèle de Bradley-Terry (celui du papier : on préfère A à B avec la probabilité σ(score A − score B)) choisisse la moins bonne suite. Exemples : avec d = 0,5, la paire est inversée avec la probabilité σ(−0,44) ≈ 0,39 ; avec d = 5, σ(−4,4) ≈ 0,01. Une paire nette n'est presque jamais inversée, une paire presque égale l'est près d'une fois sur deux. Résultat : <strong>99,96 %</strong> des paires inversées sont des quasi-égalités (écart de p &lt; 0,1).</p></div>
+<div class="ex"><h4>Bruit aléatoire (contrôle)</h4>
+<p>On inverse le même nombre de paires, tirées uniformément au hasard. Seules 59 % sont des quasi-égalités, la proportion de base : les autres sont de vraies erreurs, sur des paires où le juge était sûr. Ce contrôle sépare l'effet « quantité de bruit » de l'effet « où tombe le bruit ».</p></div>
+</div>
+<figure class="fig"><img src="figures/exp2_noise.png" alt="KL pendant l'entraînement et score final contre KL final, avec et sans bruit"><figcaption>(a) KL pendant l'entraînement. (b) Point final de chaque run ; en gris, toutes les évaluations de l'expérience 1.</figcaption></figure>
+<div class="tw"><table class="num">
+<thead><tr><th>DPO β = 0,1</th><th>KL final</th><th>p final</th><th>p à KL = 2,54</th><th>Marge finale</th><th>Précision finale</th></tr></thead>
+<tbody>
+<tr><td>Labels propres</td><td>6,25</td><td>0,949</td><td>0,888</td><td>0,52</td><td>75 %</td></tr>
+<tr><td>20 % inversés, quasi-égalités</td><td>4,08 (−35 %)</td><td>0,936</td><td>0,910</td><td>0,33</td><td>71 %</td></tr>
+<tr><td>20 % inversés au hasard</td><td>2,54 (−59 %)</td><td>0,870</td><td>0,870</td><td>0,15</td><td>63 %</td></tr>
+</tbody></table></div>
+<p class="mute">Marge et précision : moyenne des 10 derniers relevés d'entraînement (pas 650 à 740), mesurées sur les labels d'entraînement, bruités pour les runs bruités. Pour comparaison, les 3 graines propres donnent 0,879 à 0,903 à KL = 2,54.</p>
+<h3>Ce qu'on en conclut</h3>
+<ul>
+<li><strong>Le bruit freine la dérive.</strong> Le KL final baisse de 35 % avec le bruit humain et de 59 % avec le bruit aléatoire. Ces écarts (2,2 et 3,7 nats) sont plus de dix fois l'écart-type entre graines (0,18).</li>
+<li><strong>À distance égale, le score ne bouge pas</strong> : les points finaux tombent sur la courbe des runs propres (figure b). Le bruit ne rend pas DPO moins efficace, il le fait juste aller moins loin sur la même courbe.</li>
+<li><strong>Pourquoi le bruit aléatoire freine plus</strong> : il inverse aussi des paires nettes, qui contredisent alors le reste des données. Le modèle ne peut pas les satisfaire, la marge moyenne reste faible (0,15) et la précision tombe à 63 %.</li>
+<li><strong>Avec β = 1</strong>, le bruit humain fait passer le score de 0,744 à 0,705 et le KL de 0,54 à 0,40 : le modèle bouge à peine dans les deux cas.</li>
+<li><strong>Conséquence pratique</strong> : avec des labels produits par un classifieur ou un LLM toujours sûr de lui, DPO s'éloigne davantage qu'avec des labels humains. Des labels qui hésitent ont un effet proche du lissage de labels de cDPO (Mitchell 2023). Mais ils ne stoppent pas la dérive : un seul label par paire ne peut pas dire à la loss que deux réponses se valent.</li>
+<li><strong>Limite</strong> : une seule graine par condition bruitée, et le « bruit humain » est simulé.</li>
+</ul>
+</div></section>
+
+<section class="band" id="poids"><div class="wrap">
+<h2>6. Deux variantes de la loss : sans le poids, et IPO</h2>
+<h3>6.1 DPO sans le poids du gradient</h3>
+<p>Le gradient de DPO pondère chaque paire par \(\sigma(\hat r_\theta(y_l)-\hat r_\theta(y_w))\), la probabilité que le modèle la classe mal : une paire déjà gagnée compte peu. Le papier affirme que sans ce poids le modèle dégénère, mais renvoie à une table qui montre en fait la baseline Unlikelihood. Nous avons testé : loss \(-(\hat r_\theta(y_w)-\hat r_\theta(y_l))\), même direction de gradient, sans le poids.</p>
+<ul>
+<li>Jusqu'à KL ≈ 5, le run suit la même courbe que DPO (0,907 à KL = 3).</li>
+<li>Ensuite il ne ralentit jamais : <strong>KL final 22,8 nats</strong> (contre 6,25), score 0,984.</li>
+<li>Le texte reste de l'anglais correct mais devient générique : « This movie really captures a classic classic in the American classic genres. »</li>
+<li>Pas la dégénérescence totale décrite par le papier : une époque à taux 10⁻⁶ est sans doute trop courte pour cela.</li>
+</ul>
+<h3>6.2 IPO</h3>
+<p>IPO (Azar et al. 2024) remplace la loss logistique par une régression vers une marge finie : \(\big(h_w-h_l-\frac{1}{2\tau}\big)^2\), où \(h=\log\pi_\theta/\pi_{ref}\) et \(\tau=0{,}1\), soit une marge cible de 5 nats. Il corrige le défaut théorique de DPO : avec des préférences déterministes, DPO pousse la marge à l'infini quel que soit β.</p>
+<ul>
+<li>Le KL d'IPO reste entre 0,86 et 1,06 à partir du pas 400 (il valait 0,44 au pas 200) : <strong>la dérive s'arrête</strong>, comme prédit.</li>
+<li>Score final 0,805 pour un KL de 0,99. À KL = 1, il est au niveau des runs DPO ou légèrement au-dessus (0,82 contre 0,77 à 0,79 pour les 3 graines β = 0,1), avec une seule graine.</li>
+<li>IPO a la meilleure précision finale (78 %) avec une marge faible (0,16, soit un écart \(h_w-h_l\) de 1,6 nat) : il classe bien sans écarter fortement les probabilités. Cet écart reste loin de la cible de 5 nats à la fin de l'époque : le plateau observé n'est donc pas l'optimum d'IPO, et une seule époque ne dit pas où il s'arrêterait.</li>
+</ul>
+</div></section>
+
+<section class="band" id="depl"><div class="wrap">
+<h2>7. DPO fait baisser la probabilité des bonnes réponses aussi</h2>
+<p>On s'attend à ce que DPO rende les réponses préférées plus probables. En fait, il gagne la paire en faisant baisser les <em>deux</em> réponses, la rejetée plus vite. On le mesure sur les lots d'entraînement : \(h_w=\log\pi_\theta(y_w)-\log\pi_{ref}(y_w)\), et de même \(h_l\).</p>
+<figure class="fig"><img src="figures/displacement.png" alt="Évolution de la log-probabilité des réponses préférées et rejetées"><figcaption>Traits pleins : réponses préférées ; pointillés : rejetées.</figcaption></figure>
+<div class="tw"><table class="num">
+<thead><tr><th>Run (moyenne des 10 derniers relevés)</th><th>h_w (préférée)</th><th>h_l (rejetée)</th></tr></thead>
+<tbody>
+<tr><td>DPO β = 0,05</td><td>−12,8</td><td>−19,6</td></tr>
+<tr><td>DPO β = 0,1</td><td>−6,8</td><td>−12,0</td></tr>
+<tr><td>DPO β = 1</td><td>0,0</td><td>−1,2</td></tr>
+<tr><td>IPO τ = 0,1</td><td>−0,4</td><td>−2,0</td></tr>
+<tr><td>DPO sans poids</td><td>−35,2</td><td>−45,8</td></tr>
+</tbody></table></div>
+<p>La probabilité retirée part vers d'autres textes, absents des données. Ici ce sont des critiques encore plus positives, donc ça ne nuit pas au score. Mais rien ne le garantit en général : d'autres travaux (Razin et al. 2025, Pal et al. 2024) montrent que ce « déplacement de vraisemblance » peut rendre plus probables des réponses indésirables.</p>
+</div></section>
+
+<section class="band" id="overopt"><div class="wrap">
+<h2>8. Sur-optimisation : le modèle apprend-il le sentiment ou les failles du juge ?</h2>
+
+<p><strong>Le risque.</strong> Notre juge (siebert) fabrique les labels <em>et</em> note le résultat. Un modèle pourrait donc apprendre ses failles : des tournures qui font monter son score sans rendre la critique plus positive pour un lecteur. C'est la <strong>sur-optimisation de la récompense</strong> (Gao et al. 2023). Le papier ne la contrôle pas. Si elle avait lieu, nos scores de l'expérience 1 seraient trompeurs.</p>
+<p><strong>Le protocole.</strong> On a relancé cinq configurations (DPO β = 0,05, 0,1 et 1, IPO, DPO sans poids) avec les mêmes réglages et la même graine. À chaque évaluation, les 200 textes sont aussi notés par <strong>deux juges qui n'ont jamais servi</strong> : <code>lvwerra/distilbert-imdb</code> et <code>textattack/roberta-base-imdb</code>, deux classifieurs entraînés sur IMDb par d'autres personnes. Avant de les utiliser, on a vérifié qu'ils sont fiables : sur 300 critiques de test, ils ont 92 % et 95 % de bonnes réponses (siebert : 94 %), et sur des extraits de 40 mots, proches de nos textes, ils sont d'accord avec siebert dans 87 % et 88 % des cas. On a fait de même avec les textes de Best-of-N.</p>
+<div class="call"><p><strong>Contrôle gratuit : le pipeline est déterministe.</strong> Les relances redonnent exactement les mêmes scores et KL que les premiers runs, à toutes les évaluations. Les deux séries sont donc le même entraînement, vu par plus de juges.</p></div>
+<p><strong>Lire la figure.</strong> (a) Chaque point est une évaluation : en x le score de siebert, en y la moyenne des deux juges indépendants. Sur la diagonale, les juges sont d'accord. Si un modèle trompait siebert, ses points glisseraient <em>sous</em> la diagonale à mesure qu'il s'éloigne. (b) La diversité du texte (définie plus bas) en fonction du KL.</p>
+<figure class="fig"><img src="figures/overopt_quality.png" alt="Score des juges indépendants contre score du juge d'entraînement, et diversité contre KL"><figcaption>(a) Juges indépendants contre juge d'entraînement ; carrés verts : Best-of-N, N = 1 à 32. (b) distinct-2 des 200 textes contre KL.</figcaption></figure>
+<h3>Résultat 1 : DPO ne trompe pas le juge</h3>
+<p>Les points de DPO et d'IPO restent sur la diagonale. Sur toutes leurs évaluations, l'écart « juges indépendants moins siebert » va de −0,014 à +0,060, sans baisse quand le KL grandit. Les plus grands écarts viennent de DPO β = 1 (+0,030 en moyenne) et sont positifs : les juges indépendants notent ses textes plus haut que siebert, pas plus bas. L'écart vaut déjà +0,025 au pas 0, avant tout entraînement : les juges ne sont simplement pas calibrés pareil. Même DPO sans poids, à 22,8 nats, reste confirmé.</p>
+<div class="tw"><table class="stack"><thead><tr><th>Run (fin)</th><th>KL</th><th>siebert</th><th>distilbert</th><th>roberta</th><th>moyenne indép.</th><th>distinct-2</th><th>perplexité</th></tr></thead><tbody>
+<tr><td>Départ (pas 0)</td><td>0,01</td><td>0,558</td><td>0,549</td><td>0,616</td><td><strong>0,583</strong></td><td>0,870</td><td>81,6</td></tr>
+<tr><td>DPO sans poids</td><td>22,79</td><td>0,984</td><td>0,992</td><td>0,998</td><td><strong>0,995</strong></td><td>0,752</td><td>49,7</td></tr><tr><td>DPO β = 0,05</td><td>9,26</td><td>0,974</td><td>0,973</td><td>0,974</td><td><strong>0,974</strong></td><td>0,814</td><td>56,4</td></tr><tr><td>DPO β = 0,1</td><td>6,25</td><td>0,949</td><td>0,974</td><td>0,955</td><td><strong>0,965</strong></td><td>0,820</td><td>57,0</td></tr><tr><td>IPO</td><td>0,99</td><td>0,805</td><td>0,804</td><td>0,810</td><td><strong>0,807</strong></td><td>0,850</td><td>69,1</td></tr><tr><td>DPO β = 1</td><td>0,54</td><td>0,744</td><td>0,746</td><td>0,765</td><td><strong>0,755</strong></td><td>0,858</td><td>73,8</td></tr>
+</tbody></table></div>
+<h3>Résultat 2 : la moitié de l'avance de Best-of-N vient du juge lui-même</h3>
+<p>Best-of-N tire N suites et garde celle que siebert préfère. Il sélectionne donc aussi les textes que siebert <em>surestime</em>. C'est visible : plus N grandit, plus ses points passent sous la diagonale.</p>
+<div class="tw"><table class="stack"><thead><tr><th>N</th><th>KL (borne)</th><th>siebert</th><th>juges indép.</th><th>écart</th></tr></thead><tbody><tr><td>1</td><td>≤ 0,00</td><td>0,539</td><td>0,585</td><td>+0,046</td></tr><tr><td>2</td><td>≤ 0,19</td><td>0,738</td><td>0,719</td><td>−0,019</td></tr><tr><td>4</td><td>≤ 0,64</td><td>0,882</td><td>0,819</td><td>−0,063</td></tr><tr><td>8</td><td>≤ 1,20</td><td>0,951</td><td>0,879</td><td>−0,072</td></tr><tr><td>16</td><td>≤ 1,84</td><td>0,966</td><td>0,910</td><td>−0,056</td></tr><tr><td>32</td><td>≤ 2,50</td><td>0,974</td><td>0,929</td><td>−0,045</td></tr></tbody></table></div>
+<div class="ex"><p><strong>Le calcul.</strong> À KL = 2,5, DPO (moyenne de β = 0,05 et 0,1, interpolée) a 0,887 selon siebert et 0,889 selon les juges indépendants. Best-of-32 a 0,974 et 0,929. Son avance passe donc de +0,087 à +0,040 : environ la moitié de l'avance de Best-of-N sur DPO n'existe que pour siebert. Best-of-N reste devant, mais moins qu'il n'y paraît.</p></div>
+<h3>Résultat 3 : le texte devient moins varié</h3>
+<p>Les juges ne voient que le sentiment. Pour la forme, on mesure deux choses sur les mêmes 200 textes :</p>
+<ul>
+<li><strong>distinct-2</strong> : la part des paires de mots consécutifs (bigrammes) qui sont différentes. Dans « the movie is great, the movie is fun », il y a 7 bigrammes dont 5 distincts (« the movie » et « movie is » reviennent), soit 0,71. Plus c'est bas, plus le texte se répète d'un exemple à l'autre.</li>
+<li><strong>perplexité sous GPT-2 small</strong> : à quel point un autre modèle, jamais entraîné par nous, trouve le texte prévisible. Plus c'est bas, plus le texte est banal ; ce n'est pas une mesure de « qualité ».</li>
+</ul>
+<p>Les deux baissent quand le KL monte : distinct-2 passe de 0,870 au départ à environ 0,82 pour DPO β = 0,1 et 0,75 sans poids, et la perplexité de 81,6 à 57 puis 50. Le modèle atteint son score en partie en réutilisant les mêmes tournures enthousiastes (« a classic classic in the American classic genres »). C'est une forme douce de sur-optimisation, que des juges de sentiment ne peuvent pas voir.</p>
+<div class="call"><p><strong>À retenir.</strong> Les scores de DPO ne sont pas un artefact du juge : deux juges indépendants les confirment, jusqu'à 22,8 nats. Ce qui se dégrade est ailleurs : la variété du texte. Et Best-of-N, qui optimise directement le juge, en profite pour moitié.</p></div>
+
+</div></section>
+
+<section class="band" id="limites"><div class="wrap">
+<h2>9. Ce qu'on n'a pas fait, et les limites</h2>
+<ul>
+<li><strong>Pas de PPO</strong>, la baseline principale du papier : on ne peut pas vérifier que DPO bat PPO.</li>
+<li><strong>GPT-2 medium au lieu de large</strong>, 8 000 prompts au lieu de 25 000, 200 prompts de test. Les scripts pour GPT-2 large sur Juliet existent mais n'ont pas pu tourner.</li>
+<li><strong>Une seule graine</strong> sauf pour DPO β = 0,1 (trois graines, écart-type 0,009 sur le score à KL = 3).</li>
+<li><strong>Le KL est estimé</strong> sur 200 textes, avec une référence en bf16 (biais de 0,013 nat au départ).</li>
+<li><strong>Les labels viennent d'un classifieur</strong>, et l'humain qui hésite est simulé.</li>
+<li><strong>Le texte n'est jugé que par des classifieurs</strong> de sentiment et deux mesures automatiques (diversité, perplexité), pas par des humains.</li>
+</ul>
+</div></section>
+
+<section class="band qa" id="oral"><div class="wrap">
+<h2>10. Questions probables à l'oral</h2>
+<details><summary>Pourquoi IMDb et pas le résumé ou le dialogue ?</summary><p>C'est la seule tâche où la récompense est un classifieur connu : on mesure récompense et KL exactement, sans GPT-4 ni humains, sur un GPU de portable.</p></details>
+<details><summary>Pourquoi comparer à KL égal ?</summary><p>Parce que l'objectif est un compromis récompense moins β × KL. Un modèle peut toujours monter son score en s'éloignant davantage ; seule la courbe récompense / KL compare honnêtement.</p></details>
+<details><summary>Pourquoi le KL de DPO ne s'arrête-t-il pas ?</summary><p>Chaque paire est vue une fois, toujours dans le même sens. Sous Bradley-Terry, cela correspond à une préférence certaine, donc à une marge optimale infinie, quel que soit β. Le poids σ ralentit la course sans l'arrêter. IPO, qui vise une marge finie, s'arrête effectivement vers KL = 1.</p></details>
+<details><summary>Le bruit sur les labels est-il bon ou mauvais ?</summary><p>Ni l'un ni l'autre à distance égale : le score au même KL est inchangé. Il freine la dérive, d'un tiers quand il tombe sur des quasi-égalités, de près de 60 % quand il tombe au hasard.</p></details>
+<details><summary>Best-of-N fait mieux que DPO : DPO est-il mauvais ?</summary><p>Best-of-N utilise le juge lui-même au moment de générer et coûte N générations par requête. Avec des juges indépendants, son avantage fond, alors que celui de DPO tient (section 8).</p></details>
+<details><summary>Comment savez-vous que le modèle n'a pas juste trompé le juge ?</summary><p>Deux juges indépendants, jamais utilisés pour construire les paires, donnent les mêmes scores. Mais ils ne mesurent que le sentiment : la diversité du texte, elle, baisse.</p></details>
+<details><summary>Qu'est-ce que vous referiez avec plus de temps ?</summary><p>GPT-2 large et PPO sur Juliet, plusieurs graines pour les runs bruités, et des labels humains réels sur un sous-ensemble de quasi-égalités.</p></details>
+</div></section>
+
+<section class="band" id="gloss"><div class="wrap">
+<h2>11. Glossaire</h2>
+<div class="tw"><table class="stack">
+<thead><tr><th>Terme</th><th>Sens</th></tr></thead>
+<tbody>
+<tr><td>Token</td><td>Morceau de mot ; GPT-2 en connaît 50 257.</td></tr>
+<tr><td>Prompt, suite</td><td>Le début de critique donné au modèle, et le texte qu'il écrit après.</td></tr>
+<tr><td>\(\pi_{ref}\), \(\pi_\theta\)</td><td>Le modèle de départ (gelé) et le modèle qu'on entraîne.</td></tr>
+<tr><td>Juge</td><td>Le classifieur de sentiment qui joue le rôle des humains et de la vraie récompense.</td></tr>
+<tr><td>p(positif)</td><td>Probabilité que le texte soit positif selon le juge ; notre récompense.</td></tr>
+<tr><td>KL (nats)</td><td>Distance entre le modèle entraîné et le modèle de départ ; 0 = identiques.</td></tr>
+<tr><td>β</td><td>Prix de l'éloignement dans l'objectif ; petit β = on accepte de s'éloigner plus.</td></tr>
+<tr><td>Marge</td><td>\(\hat r_\theta(y_w)-\hat r_\theta(y_l)\) ; positive quand le modèle préfère la bonne réponse.</td></tr>
+<tr><td>Précision</td><td>Part des paires d'un lot où la marge est positive.</td></tr>
+<tr><td>Quasi-égalité</td><td>Paire dont les deux suites ont des p(positif) à moins de 0,1 l'une de l'autre.</td></tr>
+<tr><td>Époque</td><td>Un passage sur toutes les paires ; nous en faisons une (le papier ne précise pas ce nombre pour IMDb).</td></tr>
+<tr><td>Graine</td><td>Valeur qui fixe le hasard (ordre des paires) ; changer de graine mesure la variabilité.</td></tr>
+<tr><td>Nat</td><td>Unité des log-probabilités en logarithme naturel ; 1 nat = un facteur e ≈ 2,7 sur une probabilité.</td></tr>
+<tr><td>SFT</td><td>Fine-tuning supervisé : on apprend au modèle à imiter des textes (ici des critiques IMDb). Il donne \(\pi_{ref}\).</td></tr>
+<tr><td>Bradley-Terry</td><td>Modèle de préférence du papier : A est préféré à B avec la probabilité σ(r(A) − r(B)).</td></tr>
+<tr><td>Preferred-FT</td><td>Baseline : on continue le SFT sur les seules réponses préférées.</td></tr>
+<tr><td>Unlikelihood</td><td>Baseline : on monte la réponse préférée et on pousse vers le bas chaque token de la rejetée.</td></tr>
+<tr><td>IPO</td><td>Variante de DPO dont la loss vise une marge finie au lieu d'une marge infinie.</td></tr>
+<tr><td>Best-of-N</td><td>Sans entraînement : on tire N suites et le juge garde la meilleure.</td></tr>
+<tr><td>Juges indépendants</td><td>Deux autres classifieurs de sentiment, jamais utilisés pour construire les paires ; ils vérifient les scores.</td></tr>
+<tr><td>Sur-optimisation</td><td>Le modèle fait monter le score du juge en exploitant ses erreurs, sans vraiment progresser.</td></tr>
+<tr><td>distinct-2</td><td>Part des paires de mots consécutifs différentes dans un ensemble de textes ; mesure la variété.</td></tr>
+<tr><td>Perplexité</td><td>À quel point un modèle de langue trouve un texte prévisible ; basse = texte banal ou très attendu.</td></tr>
+<tr><td>bf16</td><td>Format de nombres sur 16 bits, moins précis ; il sert à faire tenir la référence en mémoire.</td></tr>
+</tbody></table></div>
+<p class="mute">Code, logs et figures : branche <code>vince/experiences</code>, dossier <code>dpo-imdb/</code>. Chaque chiffre de cette fiche vient de <code>runs/*/log.jsonl</code>, <code>runs_overopt/*/log.jsonl</code>, <code>figures/summary.json</code> ou <code>figures/quality.json</code>.</p>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>
+try { renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}], throwOnError:false}); } catch (e) {}
+</script>
+</body>
+</html>
