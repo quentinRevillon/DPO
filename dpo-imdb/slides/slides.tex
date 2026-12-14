@@ -63,7 +63,16 @@
 \section{Paper}
 
 \begin{frame}[plain]
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
 \titlepage
+\end{column}
+\begin{column}{0.47\textwidth}
+\centering
+\tikz\node[draw=black!25, inner sep=0pt]{\includegraphics[width=\textwidth]{paper_page1.png}};\\[2pt]
+{\scriptsize\color{gray}arXiv:2305.18290}
+\end{column}
+\end{columns}
 \end{frame}
 
 \begin{frame}{Context: DPO replaces the last stage of training a chat assistant}
