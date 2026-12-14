@@ -61,7 +61,16 @@
 \section{Paper}
 
 \begin{frame}[plain]
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
 \titlepage
+\end{column}
+\begin{column}{0.47\textwidth}
+\centering
+\tikz\node[draw=black!25, inner sep=0pt]{\includegraphics[width=\textwidth]{paper_page1.png}};\\[2pt]
+{\scriptsize\color{gray}arXiv:2305.18290}
+\end{column}
+\end{columns}
 \end{frame}
 
 \begin{frame}{Context: DPO replaces the last stage of training a chat assistant}
@@ -313,13 +322,13 @@ no weight & $-35$ & $-46$\\
 \keybox{If the hypothesis holds, the KL of DPO should level off.}
 \end{frame}
 
-\begin{frame}{Exp.\ 2: noise slows the drift by a third, but does not stop it}
+\begin{frame}{Exp.\ 2: noise slows the drift, but does not stop it}
 \centering
 \includegraphics[height=0.53\textheight]{exp2_noise.png}
 
 {\footnotesize Near-tie flips = a hesitating human. Control (random flips): final KL 2.54.}
 \keylist{
-\item \textbf{Result}: KL 6.25 $\rightarrow$ 4.08 ($-35\,\%$), same score--KL curve, still rising at the end.
+\item \textbf{Result} (one seed): KL 6.25 $\rightarrow$ 4.08, same score--KL curve, still rising at the end.
 \item \textbf{Why}: each pair is seen once, with one label: for the model, it stays ``won 100\,\%''.}
 \end{frame}
 
@@ -332,7 +341,7 @@ no weight & $-35$ & $-46$\\
 \item \textbf{The paper holds on IMDb}: at the same distance, DPO beats Preferred-FT and Unlikelihood, with a loss of two lines of code, on a laptop.
 \item \textbf{Confident labels make DPO drift}: the KL keeps growing and $\beta$ mostly sets the speed.
 \item \textbf{Drifting has a cost}: the text gets less diverse, and the preferred answers become less likely too.
-\item \textbf{Human-like label noise slows the drift by a third}, but does not stop it within our single epoch of training.
+\item \textbf{Human-like label noise slows the drift}, but does not stop it within our single epoch of training.
 \end{enumerate}
 \end{frame}
 
@@ -342,19 +351,33 @@ no weight & $-35$ & $-46$\\
 \textbf{Convincing}
 \begin{itemize}\small\setlength{\itemsep}{5pt}
 \item Short derivation that we could check by hand
-\item Simple to implement and cheap to run
-\item Same ranking in all our runs; confirmed by two other judges
+\item Simple to implement and cheap to run: two models, no text generation, one laptop
+\item Beats simple methods (Preferred-FT, Unlikelihood) at the same distance, as in the paper
+\item The theory explains what we saw: one label per pair, so the margin grows without limit
 \end{itemize}
 \end{column}
 \begin{column}{0.47\textwidth}
 \textbf{Less convincing}
 \begin{itemize}\small\setlength{\itemsep}{5pt}
 \item The KL term is not enforced by the loss: results depend on when training stops
-\item No study of noisy labels, although humans disagree
-\item GPT-4 as judge on two tasks; PPO baseline possibly under-tuned
+\item No study of noisy labels, although humans disagree, nor of whether it matters
+\item Says the gradient raises the preferred answer; in our runs it falls
+\item Motivates the KL term by diversity, but never measures it
 \end{itemize}
 \end{column}
 \end{columns}
+\end{frame}
+
+\begin{frame}{Limits of our study}
+\vspace{4pt}
+\begin{itemize}\setlength{\itemsep}{9pt}
+\item \textbf{One epoch} (747 steps): we see the drift, not where it would stop.
+\item \textbf{One seed}, except DPO $\beta=0.1$: differences between single runs (noise, no weight) are indications.
+\item \textbf{Smaller setup}: GPT-2 medium instead of large, one value of $\alpha$ for Unlikelihood, no PPO (8\,GB GPU).
+\item \textbf{Simulated humans}: noise added to a classifier's labels, not real annotators.
+\item \textbf{Text quality}: only counted (word pairs, phrases) on 200 texts, never judged by people.
+\end{itemize}
+\keybox{Our results show trends on IMDb; more runs are needed for precise numbers.}
 \end{frame}
 
 \begin{frame}{Take-home}
