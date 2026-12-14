@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 """Figures and summary numbers from runs/*/log.jsonl and out/bon_<model>.json.
 
-  python plots.py [--model gpt2-large] [--kl_ref 3]
+  python plots.py [--model gpt2-large] [--kl_ref 3] [--hide ipo ...] [--fig_dir figures/slides]
 Writes figures/exp1_frontier.png, figures/exp2_noise.png, figures/displacement.png, figures/summary.json
+(--hide leaves out the runs of these methods; the slides use: --hide ipo --fig_dir figures/slides)
 """
 from __future__ import annotations
 
@@ -70,13 +71,17 @@ def main():
     ap.add_argument("--model", default="gpt2-large")
     ap.add_argument("--kl_ref", type=float, default=3.0)
     ap.add_argument("--root", default=None, help="folder holding runs/ and out/ (e.g. juliet_results)")
+    ap.add_argument("--hide", nargs="*", default=[], help="methods left out of the figures, e.g. ipo")
+    ap.add_argument("--fig_dir", default=None, help="output folder (default: <root>/figures)")
     a = ap.parse_args()
     global ROOT, FIG
     if a.root:
         ROOT = Path(a.root).resolve()
         FIG = ROOT / "figures"
-    FIG.mkdir(exist_ok=True)
-    runs = load_runs(a.model)
+    if a.fig_dir:
+        FIG = Path(a.fig_dir).resolve()
+    FIG.mkdir(parents=True, exist_ok=True)
+    runs = {k: r for k, r in load_runs(a.model).items() if r["cfg"]["method"] not in a.hide}
     clean = {k: r for k, r in runs.items() if noise_tag(r["cfg"]) == "clean"}
     noisy = {k: r for k, r in runs.items() if noise_tag(r["cfg"]) != "clean"}
     bon_f = ROOT / "out" / f"bon_{a.model}.json"

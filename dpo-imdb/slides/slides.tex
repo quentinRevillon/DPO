@@ -6,7 +6,8 @@
 \usepackage{pifont}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
-\graphicspath{{../figures/}}
+% slide versions of the figures (no IPO: python plots.py --hide ipo --fig_dir figures/slides)
+\graphicspath{{../figures/slides/}{../figures/}}
 
 % Look: same layout as the draft deck main_sim (section headline, navy titles, plan slides)
 \usetheme{default}
@@ -195,10 +196,10 @@ D & \emph{Away.'' [...] why are people behaving in such bizarre ways?} & 0.003\\
 \keybox{In \textbf{59\,\%} of the pairs both endings have the same sentiment: a human would hesitate, the judge never does.}
 \end{frame}
 
-\begin{frame}{Our experiments: 17 training runs, about 10 GPU-hours}
+\begin{frame}{Our experiments: two questions, 11 training runs}
 \footnotesize
-\renewcommand{\arraystretch}{1.1}
-\begin{tabular}{p{3.2cm}p{7.9cm}r}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{p{3.2cm}p{8.2cm}r}
 \toprule
 \textbf{Method} & \textbf{What it does} & \textbf{runs}\\
 \midrule
@@ -206,15 +207,15 @@ D & \emph{Away.'' [...] why are people behaving in such bizarre ways?} & 0.003\\
 DPO $\beta=0.05,0.1,1$ & the paper's method; 3 seeds at $\beta=0.1$ & 5\\
 Preferred-FT & imitate only the preferred ending & 1\\
 Unlikelihood & also push down each token of the rejected one & 1\\
+DPO without weight & DPO without $\sigma(-u)$: the drift at its extreme & 1\\
 Best-of-$N$ & write $N$ endings, the judge keeps the best one & no training\\
 \midrule
-\multicolumn{3}{l}{\textbf{Our studies} (not in the paper)}\\
-Noisy labels & 20\,\% of labels flipped, on near-ties or at random & 3\\
-Loss variants & DPO without its gradient weight; IPO & 2\\
-Held-out judges & 5 runs re-scored by two other classifiers; text diversity & 5\\
+\multicolumn{3}{l}{\textbf{Exp.\ 2} (ours): would human-like label noise stop DPO's drift?}\\
+Near-tie flips & 20\,\% of the labels flipped, mostly between endings of similar score ($\beta=0.1$ and 1) & 2\\
+Random flips & control: 20\,\% of the labels flipped at random ($\beta=0.1$) & 1\\
 \bottomrule
 \end{tabular}
-\keybox{Exp.\ 1 compares methods; our studies change only the labels, the loss or the judge.}
+\keybox{Exp.\ 1 compares methods; Exp.\ 2 changes only the labels.}
 \end{frame}
 
 \begin{frame}{Exp.\ 1: at the same distance, DPO is the best trained method}
@@ -229,7 +230,7 @@ Held-out judges & 5 runs re-scored by two other classifiers; text diversity & 5\
 \item Best-of-$N$ selects with the judge: two other judges halve its lead (0.087 $\rightarrow$ 0.040).}
 \end{frame}
 
-\begin{frame}{With confident labels, DPO keeps drifting; $\beta$ mostly sets the speed}
+\begin{frame}{Exp.\ 1: DPO keeps drifting; $\beta$ mostly sets the speed}
 \begin{columns}[c]
 \begin{column}{0.55\textwidth}
 \includegraphics[width=\textwidth]{drift.png}
@@ -239,7 +240,6 @@ Held-out judges & 5 runs re-scored by two other classifiers; text diversity & 5\
 \begin{itemize}\setlength{\itemsep}{6pt}
 \item DPO: KL still growing after one epoch (6.2 nats at $\beta=0.1$, 9.3 at $\beta=0.05$)
 \item Each pair is seen once, always in the same direction: the best margin is infinite
-\item \textbf{IPO} targets a finite margin: levels off near KL $=1$
 \item \textbf{Without the weight} $\sigma(-u)$: 22.8 nats, generic text (\emph{``a classic classic in the American classic genres''})
 \end{itemize}
 \end{column}
@@ -247,7 +247,7 @@ Held-out judges & 5 runs re-scored by two other classifiers; text diversity & 5\
 \keybox{A reward means little without its KL, which depends on training length.}
 \end{frame}
 
-\begin{frame}{Moving away from the starting model costs diversity}
+\begin{frame}{Exp.\ 1: moving away from the starting model costs diversity}
 \begin{columns}[c]
 \begin{column}{0.42\textwidth}
 \includegraphics[width=\textwidth]{diversity.png}
@@ -277,7 +277,7 @@ beautiful & 4 & 13 & 23 & 26 & 54\\
 \item The paper motivates the KL term by diversity but never measures it.}
 \end{frame}
 
-\begin{frame}{Likelihood displacement: DPO pushes both answers down}
+\begin{frame}{Exp.\ 1: DPO pushes both answers down (likelihood displacement)}
 \begin{columns}[c]
 \begin{column}{0.55\textwidth}
 \includegraphics[width=\textwidth]{displacement.png}
@@ -303,15 +303,24 @@ no weight & $-35$ & $-46$\\
 \end{frame}
 
 \begin{frame}{Exp.\ 2: would human-like label noise stop the drift?}
-\centering
-\includegraphics[height=0.4\textheight]{exp2_noise.png}
+\vspace{6pt}
+\begin{itemize}\setlength{\itemsep}{12pt}
+\item \textbf{Observation} (Exp.\ 1): with labels that are always confident, DPO drifts without stopping.
+\item \textbf{Hypothesis}: DPO's theory assumes noisy human preferences (Bradley--Terry). With noise, the best margin is finite, so the drift should stop.
+\item \textbf{Test}: make the labels hesitate on near-ties, like a human. A pair whose scores differ by $d$ is flipped with probability $\sigma(-d/\tau)$; 20\,\% of the labels are flipped.
+\item \textbf{Control}: flip 20\,\% of the labels at random.
+\end{itemize}
+\keybox{If the hypothesis holds, the KL of DPO should level off.}
+\end{frame}
 
-{\footnotesize \textbf{Hypothesis}: noisy preferences, as DPO's theory assumes, make the best margin finite.\\
-\textbf{Test}: flip 20\,\% of the labels on near-ties, like a hesitating human. Control: 20\,\% at random.}
+\begin{frame}{Exp.\ 2: noise slows the drift by a third, but does not stop it}
+\centering
+\includegraphics[height=0.53\textheight]{exp2_noise.png}
+
+{\footnotesize Near-tie flips = a hesitating human. Control (random flips): final KL 2.54.}
 \keylist{
-\item Final KL: 6.25 clean, 4.08 near-tie flips ($-35\,\%$), 2.54 random flips ($-59\,\%$).
-\item All runs share one score--KL curve: noise slows DPO, it does not hurt it.
-\item The drift does not stop: each pair is still seen once, with a single label.}
+\item \textbf{Result}: KL 6.25 $\rightarrow$ 4.08 ($-35\,\%$), same score--KL curve, still rising at the end.
+\item \textbf{Why}: each pair is seen once, with one label: for the model, it stays ``won 100\,\%''.}
 \end{frame}
 
 \section{Findings}
@@ -321,7 +330,7 @@ no weight & $-35$ & $-46$\\
 \begin{frame}{What we learned}
 \begin{enumerate}\setlength{\itemsep}{9pt}
 \item \textbf{The paper holds on IMDb}: at the same distance, DPO beats Preferred-FT and Unlikelihood, with a loss of two lines of code, on a laptop.
-\item \textbf{Confident labels make DPO drift}: the KL keeps growing and $\beta$ mostly sets the speed. IPO levels off.
+\item \textbf{Confident labels make DPO drift}: the KL keeps growing and $\beta$ mostly sets the speed.
 \item \textbf{Drifting has a cost}: the text gets less diverse, and the preferred answers become less likely too.
 \item \textbf{Human-like label noise slows the drift by a third}, but does not stop it.
 \end{enumerate}

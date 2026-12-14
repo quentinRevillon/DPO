@@ -124,7 +124,7 @@ def figure_diversity(model, quality):
     """figures/diversity.png: distinct-2 vs KL for every evaluation, one colour per run (slide version).
 
     Evaluations listed in figures/phrases.json (python phrases.py) are ringed: they are the columns of the
-    stock-phrase table.
+    stock-phrase table. IPO is left out: the slides only show DPO variants.
     """
     import matplotlib
     matplotlib.use("Agg")
@@ -133,7 +133,10 @@ def figure_diversity(model, quality):
 
     fig, ax = plt.subplots(figsize=(4.8, 3.9))
     for name, q in sorted(quality.items(), key=lambda kv: -kv[1]["evals"][-1]["kl"]):
-        lab, col = style(json.loads((ROOT / "runs_overopt" / name / "config.json").read_text()))
+        cfg = json.loads((ROOT / "runs_overopt" / name / "config.json").read_text())
+        if cfg["method"] == "ipo":
+            continue
+        lab, col = style(cfg)
         ax.plot([e["kl"] for e in q["evals"]], [e["distinct2"] for e in q["evals"]], "-o", ms=4, lw=0.8,
                 alpha=0.9, color=col, label=lab)
     ph_f = ROOT / "figures" / "phrases.json"
