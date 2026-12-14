@@ -332,10 +332,8 @@ no weight & $-35$ & $-46$\\
 \item \textbf{The paper holds on IMDb}: at the same distance, DPO beats Preferred-FT and Unlikelihood, with a loss of two lines of code, on a laptop.
 \item \textbf{Confident labels make DPO drift}: the KL keeps growing and $\beta$ mostly sets the speed.
 \item \textbf{Drifting has a cost}: the text gets less diverse, and the preferred answers become less likely too.
-\item \textbf{Human-like label noise slows the drift by a third}, but does not stop it.
+\item \textbf{Human-like label noise slows the drift by a third}, but does not stop it within our single epoch of training.
 \end{enumerate}
-\vspace{6pt}
-{\small\color{gray}Not tested: PPO, GPT-2 large, human labels. One seed except for DPO $\beta=0.1$.}
 \end{frame}
 
 \begin{frame}{Our view of the paper}
