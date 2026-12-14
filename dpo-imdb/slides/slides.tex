@@ -2,12 +2,12 @@
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{amsmath,amssymb}
 \usepackage{pifont}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
-% slide versions of the figures (no IPO: python plots.py --hide ipo --fig_dir figures/slides)
-\graphicspath{{../figures/slides/}{../figures/}}
+\graphicspath{{../figures/}}
 
 % Look: same layout as the draft deck main_sim (section headline, navy titles, plan slides)
 \usetheme{default}
@@ -30,22 +30,23 @@
 \setbeamertemplate{section in head/foot shaded}[default][30]
 \setbeamertemplate{footline}{\hfill\scriptsize\insertframenumber\hspace*{8pt}\vskip6pt}
 \newcommand{\keybox}[1]{\vfill\begin{beamercolorbox}[wd=0.92\textwidth,center,sep=7pt,rounded=false]{key}#1\end{beamercolorbox}\vspace{4pt}}
-% key box with 2-3 messages, one bullet each
 \newcommand{\keylist}[1]{\vfill\begin{beamercolorbox}[wd=0.92\textwidth,sep=6pt,rounded=false]{key}\small\vspace{-4pt}\begin{itemize}\setlength{\itemsep}{2pt}#1\end{itemize}\vspace{-2pt}\end{beamercolorbox}\vspace{4pt}}
 \newcommand{\pref}{\pi_{\mathrm{ref}}}
 \newcommand{\cmark}{\ding{51}}
 
 % Team: replace with the names of the team members.
-\newcommand{\teamnames}{[Team names]}
+\newcommand{\teamnames}{Quentin Revillon, Vincent Ami, Valentin Jourdan, Gabriel Trabelsi}
 
 % plan of the talk; argument = current part (0 = none)
+\newcommand{\planitem}[3]{\item[\ifnum#1>#2 \cmark\else\ifnum#1=#2 $\blacktriangleright$\fi\fi] {\ifnum#1>#2\color{gray}\fi\ifnum#1=#2\color{navy}\fi #3}}
 \newcommand{\plan}[1]{%
 \begin{frame}{Plan of the talk}
 \vspace{6pt}
-\begin{enumerate}\setlength{\itemsep}{16pt}
-\item[\ifnum#1>1 \cmark\else\ifnum#1=1 $\blacktriangleright$\fi\fi] {\ifnum#1>1\color{gray}\fi\ifnum#1=1\color{navy}\fi\textbf{1. The paper}\quad what DPO changes, and why it works}
-\item[\ifnum#1>2 \cmark\else\ifnum#1=2 $\blacktriangleright$\fi\fi] {\ifnum#1>2\color{gray}\fi\ifnum#1=2\color{navy}\fi\textbf{2. Our IMDb study}\quad setup, the paper's experiment, our own studies}
-\item[\ifnum#1=3 $\blacktriangleright$\fi] {\ifnum#1=3\color{navy}\fi\textbf{3. Findings}\quad what we conclude about the paper}
+\begin{enumerate}\setlength{\itemsep}{12pt}
+\planitem{#1}{1}{\textbf{1. The paper}\quad what DPO changes, and why it works}
+\planitem{#1}{2}{\textbf{2. Reproduction}\quad our setup and the paper's IMDb experiment}
+\planitem{#1}{3}{\textbf{3. Our studies}\quad two questions raised by the drift}
+\planitem{#1}{4}{\textbf{4. Findings}\quad what we conclude about the paper}
 \end{enumerate}
 \end{frame}}
 
@@ -58,19 +59,11 @@
 
 \begin{document}
 
+% =====================================================================
 \section{Paper}
 
 \begin{frame}[plain]
-\begin{columns}[c]
-\begin{column}{0.5\textwidth}
 \titlepage
-\end{column}
-\begin{column}{0.47\textwidth}
-\centering
-\tikz\node[draw=black!25, inner sep=0pt]{\includegraphics[width=\textwidth]{paper_page1.png}};\\[2pt]
-{\scriptsize\color{gray}arXiv:2305.18290}
-\end{column}
-\end{columns}
 \end{frame}
 
 \begin{frame}{Context: DPO replaces the last stage of training a chat assistant}
@@ -111,7 +104,7 @@
 \vspace{12pt}
 Same goal for both: \textbf{get a high reward, but stay close to the fine-tuned model}
 \[\max_{\pi_\theta}\ \mathbb{E}\big[r(x,y)\big]-\beta\,\mathrm{KL}\big(\pi_\theta\,\|\,\pref\big)\]
-\keybox{DPO is much cheaper: 2 models and no text generation, against 4 models and generation at every step for RLHF.}
+\keybox{RLHF: 4 models in memory, text generation at every step. DPO: 2 models, no generation.}
 \end{frame}
 
 \begin{frame}{DPO's trick: the model's own probabilities already define a reward}
@@ -146,9 +139,9 @@ Same goal for both: \textbf{get a high reward, but stay close to the fine-tuned 
 \keybox{A plain classification loss: no text is generated during training.}
 \end{frame}
 
-\section{Our IMDb study}
+% =====================================================================
+\section{Reproduction}
 
-\plan{2}
 
 \begin{frame}{Setup: the IMDb experiment of the paper, on one laptop GPU}
 \small\renewcommand{\arraystretch}{1.2}
@@ -158,29 +151,28 @@ Same goal for both: \textbf{get a high reward, but stay close to the fine-tuned 
 \textbf{Task} & continue the first 2 to 8 tokens of a movie review so that it is \textbf{positive}\\
 \textbf{Model} & GPT-2 medium, 355M (paper: GPT-2 large, 774M)\\
 \textbf{Judge} & the paper's sentiment classifier (RoBERTa-large, \texttt{siebert}): gives $p(\text{positive})$\\
-\textbf{Machine} & laptop, RTX 4060 8\,GB. Juliet cluster (A100) not accessible in time\\
-\textbf{Code} & written by us: one Python file of about 600 lines (PyTorch, Hugging Face)\\
+\textbf{Machine} & Laptop, RTX 4060 8\,GB\\
 \bottomrule
 \end{tabular}
 \keybox{Same judge, prompts and optimizer settings as the paper; a model half the size.}
 \end{frame}
 
-\begin{frame}{Pipeline: from reviews to 47\,844 labelled pairs, then training}
+\begin{frame}{Pipeline: from reviews to 47\,844 labelled pairs, then one epoch of training}
 \centering
-\begin{tikzpicture}[node distance=0.32cm, box/.style={draw, rounded corners, align=center, text width=2.25cm, minimum height=2.1cm, font=\small, fill=black!3}]
+\begin{tikzpicture}[node distance=0.32cm, box/.style={draw, rounded corners, align=center, text width=2.25cm, minimum height=2.3cm, font=\small, fill=black!3}]
 \node[box] (a) {\textbf{1. Fine-tune}\\GPT-2 on 8k reviews\\[2pt]{\color{gray}20 min}};
 \node[box, right=of a] (b) {\textbf{2. Write}\\4 endings per prompt, 8k prompts\\[2pt]{\color{gray}7 min for 2 and 3}};
 \node[box, right=of b] (c) {\textbf{3. Judge}\\score each ending; 6 pairs per prompt\\[2pt]{\color{gray}~}};
-\node[box, right=of c, draw=navy, very thick, fill=keybg] (d) {\textbf{4. Train}\\47.8k pairs, 1 pass, 747 steps\\[2pt]{\color{gray}28 min per run}};
+\node[box, right=of c, draw=navy, very thick, fill=keybg] (d) {\textbf{4. Train}\\one epoch: each pair seen once, 747 steps of 64\\[2pt]{\color{gray}28 min per run}};
 \node[box, right=of d] (e) {\textbf{5. Measure}\\every 50 steps, 200 test prompts\\[2pt]{\color{gray}included}};
 \foreach \u/\v in {a/b,b/c,c/d,d/e} \draw[-{Latex}] (\u) -- (\v);
 \end{tikzpicture}
 
-\vspace{12pt}
+\vspace{10pt}
 \textbf{reward}: mean $p(\text{positive})$ given by the judge\qquad \textbf{distance}: KL to $\pref$ (nats)
 
 \vspace{4pt}
-{\small\color{gray}Measured times on the laptop. Steps 1 to 3 run once; step 4 is repeated for each run.}
+{\small\color{gray}Steps 1 to 3 run once. Every run then gets the same budget: one epoch, then it stops. The paper does not give its number of epochs.}
 \keybox{Methods are compared at the same distance: a higher reward is easy if the model moves further.}
 \end{frame}
 
@@ -202,34 +194,32 @@ D & \emph{Away.'' [...] why are people behaving in such bizarre ways?} & 0.003\\
 
 \vspace{6pt}
 6 pairs: A$>$B, A$>$C, A$>$D, B$>$C, B$>$D, C$>$D
-\keybox{In \textbf{59\,\%} of the pairs both endings have the same sentiment: a human would hesitate, the judge never does.}
+\keybox{In \textbf{59\,\%} of the 47\,844 pairs, both endings have the same sentiment.\\A human would hesitate; the judge never does.}
 \end{frame}
 
-\begin{frame}{Our experiments: two questions, 11 training runs}
+\begin{frame}{The paper's experiment, plus one ablation}
 \footnotesize
-\renewcommand{\arraystretch}{1.15}
-\begin{tabular}{p{3.2cm}p{8.2cm}r}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}p{4.3cm}r}
 \toprule
-\textbf{Method} & \textbf{What it does} & \textbf{runs}\\
+\textbf{Method} & \textbf{Loss or rule} & \textbf{In words} & \textbf{runs}\\
 \midrule
-\multicolumn{3}{l}{\textbf{Exp.\ 1} (the paper's): which method gives the most positive reviews without moving too far?}\\
-DPO $\beta=0.05,0.1,1$ & the paper's method; 3 seeds at $\beta=0.1$ & 5\\
-Preferred-FT & imitate only the preferred ending & 1\\
-Unlikelihood & also push down each token of the rejected one & 1\\
-DPO without weight & DPO without $\sigma(-u)$: the drift at its extreme & 1\\
-Best-of-$N$ & write $N$ endings, the judge keeps the best one & no training\\
+DPO & $-\log\sigma(u)$ & $\beta=0.05,0.1,1$; 3 seeds at 0.1 & 5\\
+DPO without weight & $-u$: DPO gradient without $\sigma(-u)$ & our ablation, tests slide 6 & 1\\
+Preferred-FT & $-\log\pi_\theta(y_w)$ & imitate the preferred ending only & 1\\
+Unlikelihood & $-\log\pi_\theta(y_w)-\sum_t\log\big(1-\pi_\theta(y_{l,t}\,|\,y_{l,<t})\big)$ & also push down every token of the rejected ending & 1\\
+Best-of-$N$ & no training: $\pref$ writes $N$ endings, the judge keeps the best & uses the judge at test time; $N=1$ to $32$ & 0\\
 \midrule
-\multicolumn{3}{l}{\textbf{Exp.\ 2} (ours): would human-like label noise stop DPO's drift?}\\
-Near-tie flips & 20\,\% of the labels flipped, mostly between endings of similar score ($\beta=0.1$ and 1) & 2\\
-Random flips & control: 20\,\% of the labels flipped at random ($\beta=0.1$) & 1\\
+{\color{gray}PPO} & \multicolumn{2}{l}{\color{gray}not run: 4 models do not fit in 8\,GB, and it is hard to tune} & {\color{gray}0}\\
 \bottomrule
 \end{tabular}
-\keybox{Exp.\ 1 compares methods; Exp.\ 2 changes only the labels.}
+
+\keybox{Each run: same fine-tuned model, same pairs, one epoch, same 200 test prompts.\\$\beta$: from the paper's grid $\{0.05, 0.1, 1, 5\}$. 3 seeds show which differences are real.}
 \end{frame}
 
-\begin{frame}{Exp.\ 1: at the same distance, DPO is the best trained method}
+\begin{frame}{Result: at the same distance, DPO gives the most positive reviews}
 \centering
-\includegraphics[height=0.52\textheight]{exp1_frontier.png}
+\includegraphics[height=0.5\textheight]{exp1_paper.png}
 
 \vspace{-2pt}
 {\footnotesize One dot = one evaluation on 200 test prompts. Up: more positive. Right: further from the start.}
@@ -239,10 +229,10 @@ Random flips & control: 20\,\% of the labels flipped at random ($\beta=0.1$) & 1
 \item Best-of-$N$ selects with the judge: two other judges halve its lead (0.087 $\rightarrow$ 0.040).}
 \end{frame}
 
-\begin{frame}{Exp.\ 1: DPO keeps drifting; $\beta$ mostly sets the speed}
+\begin{frame}{Result: DPO keeps drifting, $\beta$ mostly sets the speed}
 \begin{columns}[c]
 \begin{column}{0.55\textwidth}
-\includegraphics[width=\textwidth]{drift.png}
+\includegraphics[width=\textwidth]{drift_dpo.png}
 \end{column}
 \begin{column}{0.43\textwidth}
 \small
@@ -253,10 +243,10 @@ Random flips & control: 20\,\% of the labels flipped at random ($\beta=0.1$) & 1
 \end{itemize}
 \end{column}
 \end{columns}
-\keybox{A reward means little without its KL, which depends on training length.}
+\keybox{The KL term of the objective is not enforced: when training stops decides the trade-off.}
 \end{frame}
 
-\begin{frame}{Exp.\ 1: moving away from the starting model costs diversity}
+\begin{frame}{Result: moving away from the starting model costs diversity}
 \begin{columns}[c]
 \begin{column}{0.42\textwidth}
 \includegraphics[width=\textwidth]{diversity.png}
@@ -269,7 +259,7 @@ Random flips & control: 20\,\% of the labels flipped at random ($\beta=0.1$) & 1
 KL & 0 & 1.8 & 6.2 & 9.3 & 22.8\\
 {\scriptsize run} & {\scriptsize start} & {\scriptsize $\beta$=0.1} & {\scriptsize $\beta$=0.1} & {\scriptsize $\beta$=0.05} & {\scriptsize no weight}\\
 \midrule
-one of the best & 4 & 9 & 19 & 19 & 18\\
+one of the best$^*$ & 4 & 9 & 19 & 19 & 18\\
 I love(d) & 3 & 10 & 21 & 19 & 9\\
 highly recommend & 0 & 3 & 10 & 16 & 37\\
 wonderful & 5 & 8 & 20 & 26 & 41\\
@@ -278,7 +268,7 @@ beautiful & 4 & 13 & 23 & 26 & 54\\
 \textbf{any of these} & \textbf{15} & \textbf{39} & \textbf{76} & \textbf{87} & \textbf{113}\\
 \bottomrule
 \end{tabular}\\[3pt]
-{\scriptsize\color{gray}Circled points on the left = columns of the table. One run each.}
+{\scriptsize\color{gray}Circled points on the left = columns of the table. One run each. $^*$or ``one of the greatest''.}
 \end{column}
 \end{columns}
 \keylist{
@@ -286,10 +276,10 @@ beautiful & 4 & 13 & 23 & 26 & 54\\
 \item The paper motivates the KL term by diversity but never measures it.}
 \end{frame}
 
-\begin{frame}{Exp.\ 1: DPO pushes both answers down (likelihood displacement)}
+\begin{frame}{Result: DPO pushes both answers down (likelihood displacement)}
 \begin{columns}[c]
 \begin{column}{0.55\textwidth}
-\includegraphics[width=\textwidth]{displacement.png}
+\includegraphics[width=\textwidth]{slides/displacement.png}
 \end{column}
 \begin{column}{0.43\textwidth}
 \footnotesize \textbf{Paper} (Sec.~4): the gradient ``increases the likelihood of the preferred completions''.\\[5pt]
@@ -311,10 +301,31 @@ no weight & $-35$ & $-46$\\
 \item Seen after the paper on larger models: Pal et al.\ 2024; Razin et al.\ 2025.}
 \end{frame}
 
-\begin{frame}{Exp.\ 2: would human-like label noise stop the drift?}
+% =====================================================================
+\section{Our studies}
+
+
+\begin{frame}{Two questions raised by the drift}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{0.5cm}p{6.7cm}p{4.4cm}r}
+\toprule
+& \textbf{Question} & \textbf{What we change} & \textbf{runs}\\
+\midrule
+Q1 & Would human-like label noise stop the drift? & the labels: 20\,\% flipped & 3\\
+Q2 & Does DPO fool its judge? & the judge: two other classifiers & 4\\
+\bottomrule
+\end{tabular}
+
+\vspace{8pt}
+{\small\color{gray}Q2 re-runs four configurations (DPO $\beta=0.05, 0.1, 1$, without weight) to score every text with two other judges.}
+\keybox{One change at a time: same fine-tuned model, same pairs, same one-epoch budget, same test prompts.}
+\end{frame}
+
+\begin{frame}{Q1: would human-like label noise stop the drift?}
 \vspace{6pt}
 \begin{itemize}\setlength{\itemsep}{12pt}
-\item \textbf{Observation} (Exp.\ 1): with labels that are always confident, DPO drifts without stopping.
+\item \textbf{Observation} (reproduction): with labels that are always confident, DPO drifts without stopping.
 \item \textbf{Hypothesis}: DPO's theory assumes noisy human preferences (Bradley--Terry). With noise, the best margin is finite, so the drift should stop.
 \item \textbf{Test}: make the labels hesitate on near-ties, like a human. A pair whose scores differ by $d$ is flipped with probability $\sigma(-d/\tau)$; 20\,\% of the labels are flipped.
 \item \textbf{Control}: flip 20\,\% of the labels at random.
@@ -322,9 +333,9 @@ no weight & $-35$ & $-46$\\
 \keybox{If the hypothesis holds, the KL of DPO should level off.}
 \end{frame}
 
-\begin{frame}{Exp.\ 2: noise slows the drift, but does not stop it}
+\begin{frame}{Q1: noise slows the drift, but does not stop it}
 \centering
-\includegraphics[height=0.53\textheight]{exp2_noise.png}
+\includegraphics[height=0.53\textheight]{slides/exp2_noise.png}
 
 {\footnotesize Near-tie flips = a hesitating human. Control (random flips): final KL 2.54.}
 \keylist{
@@ -332,9 +343,26 @@ no weight & $-35$ & $-46$\\
 \item \textbf{Why}: each pair is seen once, with one label: for the model, it stays ``won 100\,\%''.}
 \end{frame}
 
+\begin{frame}{Q2: DPO does not fool its judge; Best-of-$N$ does}
+\begin{columns}[c]
+\begin{column}{0.53\textwidth}
+\includegraphics[width=\textwidth]{heldout.png}
+\end{column}
+\begin{column}{0.45\textwidth}
+\small
+\begin{itemize}\setlength{\itemsep}{7pt}
+\item Every text re-scored by two IMDb classifiers that never saw our pairs. Below the diagonal = only the training judge is convinced
+\item \textbf{DPO}: on the diagonal at every KL; held-out minus training score between $-0.01$ and $+0.06$ over 64 evaluations
+\item \textbf{Best-of-$N$}: falls below as $N$ grows; it picks the texts its judge overrates
+\end{itemize}
+\end{column}
+\end{columns}
+\keybox{Best-of-32 leads DPO by 0.087 (training judge) but 0.040 (other judges):\\half of its advantage exists only for the judge it selects with.}
+\end{frame}
+
+% =====================================================================
 \section{Findings}
 
-\plan{3}
 
 \begin{frame}{What we learned}
 \begin{enumerate}\setlength{\itemsep}{9pt}
@@ -391,6 +419,65 @@ no weight & $-35$ & $-46$\\
 \end{itemize}
 \vspace{16pt}
 {\large Thank you. Questions?}
+\end{frame}
+
+
+\appendix
+\section{Backup}
+
+\begin{frame}{Backup: IPO, a loss with a finite target margin}
+\small With $h=\log\dfrac{\pi_\theta(y|x)}{\pref(y|x)}$ and $\Delta=h_w-h_l$, so that the DPO margin is $u=\beta\Delta$:
+
+\vspace{6pt}
+\centering
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{lccc}
+\toprule
+& \textbf{loss} & \textbf{weight on} $\nabla h_w-\nabla h_l$ & \textbf{best margin} $\Delta^*$\\
+\midrule
+DPO & $-\log\sigma(\beta\Delta)$ & $\beta\,\sigma(-\beta\Delta)$: shrinks, stays $>0$ & $+\infty$\\
+IPO (Azar et al.\ 2024) & $\big(\Delta-\frac{1}{2\tau}\big)^2$ & $2\big(\frac{1}{2\tau}-\Delta\big)$: \textbf{changes sign} & $\frac{1}{2\tau}=5$ nats\\
+\bottomrule
+\end{tabular}
+
+\vspace{6pt}
+\raggedright\footnotesize IPO was designed for labels that are always confident. $\tau=0.1$ is our choice (same value as $\beta$), not tuned.
+\keybox{IPO pushes a pair apart up to 5 nats, then pulls it back. DPO never pulls back.}
+\end{frame}
+
+\begin{frame}{Backup: IPO drifts 25 times slower, on the same curve}
+\centering
+\vspace{-4pt}
+\includegraphics[height=0.5\textheight]{losses.png}
+
+\vspace{-2pt}
+\raggedright\small
+\begin{itemize}\setlength{\itemsep}{2pt}
+\item KL from 0.86 to 0.99 over the last 350 steps (DPO $\beta=0.1$: 3.1 to 6.2); $\log\pi_\theta(y_w)$ stays near its start ($-0.4$)
+\item Not converged: mean $\Delta=1.6$ of the 5-nat target after one epoch
+\end{itemize}
+\keybox{Both runs follow the same score-distance curve: IPO changes how far, not how well.}
+\end{frame}
+
+\begin{frame}{Backup: does DPO learn sentiment, or the errors of its judge?}
+\small
+\begin{itemize}\setlength{\itemsep}{7pt}
+\item \textbf{Risk} (Gao et al.\ 2023): a policy can raise a classifier's score by exploiting its errors. The paper labels and evaluates with the \textbf{same} judge.
+\item \textbf{Test}: re-run five configurations (DPO $\beta=0.05, 0.1, 1$, without weight; IPO too) and Best-of-$N$; every evaluated text is also scored by two IMDb classifiers that never saw our pairs:
+\begin{center}
+\footnotesize
+\begin{tabular}{lcc}
+\toprule
+& accuracy on IMDb test & agreement with our judge\\
+\midrule
+\texttt{distilbert-imdb} & 0.92 & 87\,\%\\
+\texttt{roberta-base-imdb} & 0.95 & 88\,\%\\
+{\color{gray}our judge (\texttt{siebert})} & {\color{gray}0.94} & {\color{gray}}\\
+\bottomrule
+\end{tabular}
+\end{center}
+\item \textbf{Reading}: exploitation would show as held-out scores falling below the training score, more and more as the KL grows.
+\end{itemize}
 \end{frame}
 
 \end{document}
