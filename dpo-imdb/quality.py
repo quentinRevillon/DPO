@@ -4,7 +4,8 @@
 The held-out judges only check the sentiment. Two cheap checks of the text itself:
   - distinct-2: unique word bigrams / all word bigrams over the 200 test texts (low = repetitive, generic text);
   - perplexity under the original GPT-2 small (124M), a model used nowhere in training (high = unnatural English).
-  python quality.py [--model gpt2-medium] [--figure_only]  ->  figures/quality.json, figures/overopt_quality.png
+  python quality.py [--model gpt2-medium] [--figure_only]
+      ->  figures/quality.json, figures/overopt_quality.png, figures/diversity.png (distinct-2 vs KL alone)
 """
 from __future__ import annotations
 
@@ -49,7 +50,9 @@ def main():
     ap.add_argument("--figure_only", action="store_true", help="redraw from figures/quality.json")
     a = ap.parse_args()
     if a.figure_only:
-        return figure(a.model, json.loads((ROOT / "figures" / "quality.json").read_text()))
+        quality = json.loads((ROOT / "figures" / "quality.json").read_text())
+        figure(a.model, quality)
+        return figure_diversity(a.model, quality)
     from transformers import AutoModelForCausalLM, AutoTokenizer
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     tok = AutoTokenizer.from_pretrained("gpt2")
@@ -71,6 +74,7 @@ def main():
         print(d.name, {k: round(v, 3) for k, v in rows[0].items()}, {k: round(v, 3) for k, v in rows[-1].items()})
     (ROOT / "figures" / "quality.json").write_text(json.dumps(out, indent=1))
     figure(a.model, out)
+    figure_diversity(a.model, out)
 
 
 def figure(model, quality):
@@ -113,6 +117,39 @@ def figure(model, quality):
         ax.grid(alpha=0.3)
     fig.tight_layout()
     fig.savefig(ROOT / "figures" / "overopt_quality.png", dpi=200)
+    plt.close(fig)
+
+
+def figure_diversity(model, quality):
+    """figures/diversity.png: distinct-2 vs KL for every evaluation, one colour per run (slide version).
+
+    Evaluations listed in figures/phrases.json (python phrases.py) are ringed: they are the columns of the
+    stock-phrase table.
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from plots import style
+
+    fig, ax = plt.subplots(figsize=(4.8, 3.9))
+    for name, q in sorted(quality.items(), key=lambda kv: -kv[1]["evals"][-1]["kl"]):
+        lab, col = style(json.loads((ROOT / "runs_overopt" / name / "config.json").read_text()))
+        ax.plot([e["kl"] for e in q["evals"]], [e["distinct2"] for e in q["evals"]], "-o", ms=4, lw=0.8,
+                alpha=0.9, color=col, label=lab)
+    ph_f = ROOT / "figures" / "phrases.json"
+    if ph_f.exists():
+        cols = json.loads(ph_f.read_text())
+        ax.scatter([c["kl"] for c in cols], [c["distinct2"] for c in cols], s=110, facecolors="none",
+                   edgecolors="black", lw=1.2, zorder=5, label="columns of the table")
+    ax.set_xscale("symlog", linthresh=1)
+    ax.set_xticks([0, 1, 3, 10, 20], ["0", "1", "3", "10", "20"])
+    ax.set_xlabel("KL to the starting model (nats, log scale above 1)", fontsize=11)
+    ax.set_ylabel("distinct word pairs / all word pairs", fontsize=11)
+    ax.tick_params(labelsize=10)
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=9, loc="lower left")
+    fig.tight_layout()
+    fig.savefig(ROOT / "figures" / "diversity.png", dpi=200)
     plt.close(fig)
 
 

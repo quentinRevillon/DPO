@@ -1,0 +1,77 @@
+[
+ {
+  "run": "dpo_b0.1_s0",
+  "step": 0,
+  "kl": 0.013399582356214523,
+  "distinct2": 0.8697387518142236,
+  "n_texts": 200,
+  "counts": {
+   "one of the best / greatest": 4,
+   "I love / I loved": 3,
+   "highly recommend": 0,
+   "wonderful": 5,
+   "beautiful": 4,
+   "any of these": 15
+  }
+ },
+ {
+  "run": "dpo_b0.1_s0",
+  "step": 300,
+  "kl": 1.7949824333190918,
+  "distinct2": 0.850360944573596,
+  "n_texts": 200,
+  "counts": {
+   "one of the best / greatest": 9,
+   "I love / I loved": 10,
+   "highly recommend": 3,
+   "wonderful": 8,
+   "beautiful": 13,
+   "any of these": 39
+  }
+ },
+ {
+  "run": "dpo_b0.1_s0",
+  "step": 747,
+  "kl": 6.248254299163818,
+  "distinct2": 0.8203171575056635,
+  "n_texts": 200,
+  "counts": {
+   "one of the best / greatest": 19,
+   "I love / I loved": 21,
+   "highly recommend": 10,
+   "wonderful": 20,
+   "beautiful": 23,
+   "any of these": 76
+  }
+ },
+ {
+  "run": "dpo_b0.05_s0",
+  "step": 747,
+  "kl": 9.257757186889648,
+  "distinct2": 0.8136896046852123,
+  "n_texts": 200,
+  "counts": {
+   "one of the best / greatest": 19,
+   "I love / I loved": 19,
+   "highly recommend": 16,
+   "wonderful": 26,
+   "beautiful": 26,
+   "any of these": 87
+  }
+ },
+ {
+  "run": "dpo_unweighted_b0.1_s0",
+  "step": 747,
+  "kl": 22.789569854736328,
+  "distinct2": 0.7517163899637997,
+  "n_texts": 200,
+  "counts": {
+   "one of the best / greatest": 18,
+   "I love / I loved": 9,
+   "highly recommend": 37,
+   "wonderful": 41,
+   "beautiful": 54,
+   "any of these": 113
+  }
+ }
+]

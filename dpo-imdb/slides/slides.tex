@@ -2,6 +2,7 @@
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{booktabs}
+\usepackage{array}
 \usepackage{amsmath,amssymb}
 \usepackage{pifont}
 \usepackage{tikz}
@@ -215,14 +216,45 @@ Held-out judges & 5 runs re-scored by two classifiers that never saw the pairs &
 \keybox{Exp.\ 1 compares methods; our studies change only the labels, the loss or the judge.}
 \end{frame}
 
-\begin{frame}{Exp.\ 1: at the same distance, DPO gives the most positive reviews}
+\begin{frame}{Exp.\ 1: at the same distance, DPO is the best trained method}
 \centering
-\vspace{-4pt}
-\includegraphics[height=0.6\textheight]{exp1_frontier.png}
+\includegraphics[height=0.58\textheight]{exp1_frontier.png}
 
 \vspace{-2pt}
 {\footnotesize One dot = one evaluation on 200 test prompts. Up: more positive. Right: further from the start.}
-\keybox{At KL $=3$: DPO \textbf{0.91} (3 seeds, $\pm0.01$), Unlikelihood 0.61.\quad Preferred-FT stays at KL 0.1.}
+\keybox{\small At KL $=3$: DPO \textbf{0.91} ($\pm0.01$), Unlikelihood 0.61. Preferred-FT stays at KL 0.1.\\Best-of-$N$ selects with the judge: two other judges halve its lead (0.087 $\rightarrow$ 0.040).}
+\end{frame}
+
+\begin{frame}{Unlikelihood moves away without becoming more positive}
+\begin{columns}[T]
+\begin{column}{0.4\textwidth}
+\small
+\textbf{What it does}: raise the preferred ending, push down \emph{every word} of the rejected one, including the words both share (``the'', ``movie'').\\[6pt]
+\textbf{Our run} ($\alpha=1$):
+\begin{itemize}\setlength{\itemsep}{2pt}
+\item distance grows steadily, 0 $\rightarrow$ 4.3
+\item score stays at 0.52--0.65
+\item only 59\,\% of training pairs ranked right
+\end{itemize}
+\end{column}
+\begin{column}{0.56\textwidth}
+\footnotesize\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{l>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.45cm}}
+\toprule
+& \textbf{Paper} & \textbf{Ours}\\
+\midrule
+values of $\alpha$ & 4 (0.05 to 1) & 1 ($\alpha=1$)\\
+training & to convergence & 1 pass, 747 steps\\
+model & GPT-2 large & GPT-2 medium\\
+pairs & 150k & 48k\\
+score, KL $\le 5$ & 0.58--0.78 & 0.52--0.65\\
+score, KL 7--20 & $\approx$0.9 or $\approx$0.65 & not reached\\
+\bottomrule
+\end{tabular}\\[3pt]
+{\scriptsize\color{gray}Paper values read on its Figure 2 (left).}
+\end{column}
+\end{columns}
+\keybox{Not a contradiction: at this distance, the paper's Unlikelihood is flat too.\\Its high scores appear only beyond KL 7, which our run did not reach.}
 \end{frame}
 
 \begin{frame}{With confident labels, DPO keeps drifting; $\beta$ mostly sets the speed}
@@ -252,13 +284,42 @@ Held-out judges & 5 runs re-scored by two classifiers that never saw the pairs &
 \keybox{Final KL: clean 6.25, near-tie flips 4.08 ($-35\,\%$), random flips 2.54 ($-59\,\%$).\\All end on the clean curve: noise slows DPO down, it does not make it worse.}
 \end{frame}
 
-\begin{frame}{DPO wins a pair by pushing both answers down}
+\begin{frame}{Moving away from the starting model costs diversity}
+\begin{columns}[c]
+\begin{column}{0.42\textwidth}
+\includegraphics[width=\textwidth]{diversity.png}
+\end{column}
+\begin{column}{0.56\textwidth}
+\footnotesize Texts (out of 200) that contain the phrase:\\[4pt]
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{lrrrrr}
+\toprule
+KL & 0 & 1.8 & 6.2 & 9.3 & 22.8\\
+{\scriptsize run} & {\scriptsize start} & {\scriptsize $\beta$=0.1} & {\scriptsize $\beta$=0.1} & {\scriptsize $\beta$=0.05} & {\scriptsize no weight}\\
+\midrule
+one of the best & 4 & 9 & 19 & 19 & 18\\
+I love(d) & 3 & 10 & 21 & 19 & 9\\
+highly recommend & 0 & 3 & 10 & 16 & 37\\
+wonderful & 5 & 8 & 20 & 26 & 41\\
+beautiful & 4 & 13 & 23 & 26 & 54\\
+\midrule
+\textbf{any of these} & \textbf{15} & \textbf{39} & \textbf{76} & \textbf{87} & \textbf{113}\\
+\bottomrule
+\end{tabular}\\[3pt]
+{\scriptsize\color{gray}Circled points on the left = columns of the table. One run each.}
+\end{column}
+\end{columns}
+\keybox{The further the model moves, the more it recycles the same praise.\\The paper motivates the KL term by diversity but never measures it.}
+\end{frame}
+
+\begin{frame}{Likelihood displacement: DPO pushes both answers down}
 \begin{columns}[c]
 \begin{column}{0.55\textwidth}
 \includegraphics[width=\textwidth]{displacement.png}
 \end{column}
 \begin{column}{0.43\textwidth}
-\small Change of $\log\pi_\theta(y)$ on the training pairs, end of training:\\[6pt]
+\footnotesize \textbf{Paper} (Sec.~4): the gradient ``increases the likelihood of the preferred completions''.\\[5pt]
+\textbf{Measured}: change of $\log\pi_\theta(y)$ on the training pairs at the end (nats):\\[4pt]
 \begin{tabular}{lrr}
 \toprule
 & preferred & rejected\\
@@ -271,16 +332,7 @@ no weight & $-35$ & $-46$\\
 \end{tabular}
 \end{column}
 \end{columns}
-\keybox{The preferred answer becomes \emph{less} likely.\\The mass goes to more positive text here; the loss does not guarantee it.}
-\end{frame}
-
-\begin{frame}{Held-out judges: no judge hacking, but the text gets less diverse}
-\centering
-\vspace{-4pt}
-\includegraphics[height=0.5\textheight]{overopt_quality.png}
-
-{\footnotesize (a) re-scored by two classifiers that never saw our pairs\qquad (b) share of distinct word pairs}
-\keybox{DPO stays on the diagonal; Best-of-$N$ falls below it.\\Lead of Best-of-32 over DPO: 0.087 (training judge), 0.040 (other judges).\\Distinct-2 drops from 0.87 to 0.82 ($\beta=0.1$) and 0.75 (no weight).}
+\keybox{The preferred answer becomes \emph{less} likely; only the gap grows.\\Seen after the paper on larger models: Pal et al.\ 2024; Razin et al.\ 2025.}
 \end{frame}
 
 \section{Findings}
